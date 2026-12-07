@@ -6,7 +6,7 @@ data = get("/locations/8118")
 location = data["results"][0]
 
 print("Station:", location["name"])
-print("Locality:", location["locality"])
+print("Locality:", location.get("locality"))
 print("Coordinates:", location["coordinates"])
 print()
 print("Sensors:")

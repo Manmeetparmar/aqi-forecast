@@ -224,3 +224,6 @@ __marimo__/
 
 #vscode data
 .vscode/
+
+# MacOS
+.DS_Store
