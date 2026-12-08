@@ -1,0 +1,89 @@
+city,location_id,name,provider,distance_km,sensor_id,sensor_first,sensor_last
+Delhi,6358,"Mandir Marg, New Delhi - DPCC",CPCB,2.6,12234778,2025-02-19,2026-12-08
+Delhi,6358,"Mandir Marg, New Delhi - DPCC",CPCB,2.6,17770,2018-08-10,2022-10-31
+Delhi,6929,"Major Dhyan Chand National Stadium, Delhi - DPCC",CPCB,2.8,19900,2018-08-10,2022-10-31
+Delhi,6929,"Major Dhyan Chand National Stadium, Delhi - DPCC",CPCB,2.8,12235047,2025-02-19,2026-12-08
+Delhi,8118,New Delhi,AirNow,2.9,23534,2016-11-10,2026-12-08
+Delhi,5634,"Lodhi Road, New Delhi - IMD",CPCB,3.0,14984,2018-03-09,2022-10-16
+Delhi,5634,"Lodhi Road, New Delhi - IMD",CPCB,3.0,12234714,2025-02-19,2026-12-08
+Delhi,11607,"Lodhi Road, Delhi - IITM",CPCB,3.1,12236376,2025-02-19,2026-12-08
+Delhi,11607,"Lodhi Road, Delhi - IITM",CPCB,3.1,39433,2020-11-13,2022-08-02
+Mumbai,8039,Mumbai,AirNow,0.6,23320,2016-11-10,2026-12-08
+Mumbai,6945,"Kurla, Mumbai - MPCB",CPCB,1.6,19978,2019-06-19,2022-10-31
+Mumbai,6945,"Kurla, Mumbai - MPCB",CPCB,1.6,12235834,2025-02-19,2026-12-08
+Mumbai,3409482,"Bandra Kurla Complex, Mumbai - MPCB",CPCB,2.0,12238375,2025-02-19,2026-12-08
+Mumbai,6967,"Sion, Mumbai - MPCB",CPCB,3.2,20096,2019-06-27,2022-10-31
+Mumbai,6967,"Sion, Mumbai - MPCB",CPCB,3.2,12243930,2025-02-19,2026-12-08
+Mumbai,3409486,"Kherwadi_Bandra East, Mumbai - MPCB",CPCB,3.7,12238411,2025-02-19,2026-12-08
+Kolkata,6981,"Fort William, Kolkata - WBPCB",CPCB,2.8,20203,2019-06-19,2022-10-31
+Kolkata,6981,"Fort William, Kolkata - WBPCB",CPCB,2.8,12235878,2025-02-19,2026-12-08
+Kolkata,10633,"Victoria, Kolkata - WBPCB",CPCB,3.9,35356,2018-04-16,2022-10-31
+Kolkata,10633,"Victoria, Kolkata - WBPCB",CPCB,3.9,12235680,2025-02-19,2026-12-08
+Kolkata,10918,"Ballygunge, Kolkata - WBPCB",CPCB,4.0,12236012,2025-02-19,2026-12-08
+Kolkata,10918,"Ballygunge, Kolkata - WBPCB",CPCB,4.0,36640,2020-01-02,2022-10-16
+Kolkata,10844,"Ghusuri, Howrah - WBPCB",CPCB,4.7,36270,2018-05-11,2022-10-16
+Kolkata,10844,"Ghusuri, Howrah - WBPCB",CPCB,4.7,12235496,2025-02-19,2026-12-08
+Kolkata,10851,"Bidhannagar, Kolkata - WBPCB",CPCB,4.8,36317,2020-01-02,2022-10-16
+Kolkata,10851,"Bidhannagar, Kolkata - WBPCB",CPCB,4.8,12235994,2025-02-19,2026-12-08
+Chennai,8558,Chennai,AirNow,1.0,5077812,2022-10-04,2026-12-06
+Chennai,11578,"Royapuram, Chennai - TNPCB",CPCB,3.2,12236299,2025-02-19,2026-12-08
+Chennai,11578,"Royapuram, Chennai - TNPCB",CPCB,3.2,39321,2020-11-08,2022-10-16
+Chennai,11579,"Kodungaiyur, Chennai - TNPCB",CPCB,5.0,39326,2020-11-08,2022-10-16
+Chennai,11579,"Kodungaiyur, Chennai - TNPCB",CPCB,5.0,12236308,2025-02-19,2026-12-08
+Chennai,11581,"Arumbakkam, Chennai - TNPCB",CPCB,6.7,39335,2020-11-08,2022-10-16
+Chennai,11581,"Arumbakkam, Chennai - TNPCB",CPCB,6.7,12236274,2025-02-19,2026-12-08
+Chennai,2586,"Manali, Chennai - CPCB",CPCB,9.1,12235653,2025-02-19,2026-12-08
+Chennai,2586,"Manali, Chennai - CPCB",CPCB,9.1,14319,2017-02-19,2022-10-16
+Bengaluru,6983,"Hombegowda Nagar, Bengaluru - KSPCB",CPCB,3.7,20199,2018-08-10,2022-10-16
+Bengaluru,6983,"Hombegowda Nagar, Bengaluru - KSPCB",CPCB,3.7,12235258,2025-02-19,2026-11-26
+Bengaluru,6973,"Jayanagar 5th Block, Bengaluru - KSPCB",CPCB,5.7,20162,2018-08-10,2022-10-31
+Bengaluru,6973,"Jayanagar 5th Block, Bengaluru - KSPCB",CPCB,5.7,12235267,2025-02-19,2026-12-08
+Bengaluru,6974,"Bapuji Nagar, Bengaluru - KSPCB",CPCB,6.3,20165,2018-08-10,2022-10-31
+Bengaluru,6974,"Bapuji Nagar, Bengaluru - KSPCB",CPCB,6.3,12235240,2025-02-19,2026-12-07
+Hyderabad,352465,"New Malakpet, Hyderabad - TSPCB",CPCB,2.7,2002327,2022-06-16,2022-10-31
+Hyderabad,352465,"New Malakpet, Hyderabad - TSPCB",CPCB,2.7,12237089,2025-02-19,2026-12-08
+Hyderabad,344140,"Somajiguda, Hyderabad - TSPCB",CPCB,4.7,1960587,2022-05-26,2022-10-16
+Hyderabad,344140,"Somajiguda, Hyderabad - TSPCB",CPCB,4.7,12237116,2025-02-19,2026-12-08
+Hyderabad,407,"Zoo Park, Hyderabad - TSPCB",CPCB,5.4,12235583,2025-02-19,2026-12-08
+Hyderabad,407,"Zoo Park, Hyderabad - TSPCB",CPCB,5.4,714,2016-03-22,2022-10-31
+Hyderabad,5647,"Sanathnagar, Hyderabad - TSPCB",CPCB,9.7,12242129,2025-02-19,2026-12-08
+Hyderabad,5647,"Sanathnagar, Hyderabad - TSPCB",CPCB,9.7,15065,2018-03-09,2022-10-31
+Hyderabad,344142,"Nacharam_TSIIC IALA, Hyderabad - TSPCB",CPCB,10.1,12237134,2025-02-19,2026-12-08
+Hyderabad,344142,"Nacharam_TSIIC IALA, Hyderabad - TSPCB",CPCB,10.1,1960609,2022-05-26,2022-10-31
+Ahmedabad,301387,"Raikhad, Ahmedabad - IITM",CPCB,0.8,1713360,2022-03-25,2022-07-07
+Ahmedabad,301387,"Raikhad, Ahmedabad - IITM",CPCB,0.8,12236549,2025-02-19,2026-12-08
+Ahmedabad,5631,"Maninagar, Ahmedabad - GPCB",CPCB,3.0,12235671,2025-02-19,2026-12-08
+Ahmedabad,5631,"Maninagar, Ahmedabad - GPCB",CPCB,3.0,14964,2018-03-09,2022-10-31
+Ahmedabad,227534,"Gyaspur, Ahmedabad - IITM",CPCB,5.4,12236531,2025-02-19,2026-12-08
+Ahmedabad,227534,"Gyaspur, Ahmedabad - IITM",CPCB,5.4,1312452,2021-06-04,2022-07-07
+Ahmedabad,227533,"Rakhial, Ahmedabad - IITM",CPCB,5.6,12236540,2025-02-19,2026-12-08
+Ahmedabad,227533,"Rakhial, Ahmedabad - IITM",CPCB,5.6,1312460,2021-06-04,2022-07-13
+Ahmedabad,228300,"SAC ISRO Satellite, Ahmedabad - IITM",CPCB,5.8,12236576,2025-02-19,2026-12-08
+Ahmedabad,228300,"SAC ISRO Satellite, Ahmedabad - IITM",CPCB,5.8,1315772,2021-06-19,2022-07-07
+Lucknow,5659,"Lalbagh, Lucknow - CPCB",CPCB,1.0,15143,2018-03-09,2022-10-31
+Lucknow,5659,"Lalbagh, Lucknow - CPCB",CPCB,1.0,12235522,2025-02-19,2026-12-08
+Lucknow,3409318,"Central School, Lucknow - CPCB",CPCB,4.2,12235478,2025-02-19,2026-12-08
+Lucknow,2456,"Talkatora District Industries Center, Lucknow - CPCB",CPCB,5.6,12235574,2025-02-19,2026-12-08
+Lucknow,2456,"Talkatora District Industries Center, Lucknow - CPCB",CPCB,5.6,14237,2017-02-19,2022-10-31
+Lucknow,7140,"Gomti Nagar, Lucknow - UPPCB",CPCB,6.3,12235985,2025-02-19,2026-12-08
+Lucknow,7140,"Gomti Nagar, Lucknow - UPPCB",CPCB,6.3,36687,2019-08-07,2022-10-16
+Lucknow,229404,"Kukrail Picnic Spot-1, Lucknow - UPPCB",CPCB,7.8,12236630,2025-02-19,2026-12-08
+Lucknow,229404,"Kukrail Picnic Spot-1, Lucknow - UPPCB",CPCB,7.8,1321498,2021-07-13,2022-10-16
+Patna,5652,"IGSC Planetarium Complex, Patna - BSPCB",CPCB,0.0,12235337,2025-02-19,2026-12-08
+Patna,5652,"IGSC Planetarium Complex, Patna - BSPCB",CPCB,0.0,15087,2018-03-10,2022-10-31
+Patna,10599,"Rajbansi Nagar, Patna - BSPCB",CPCB,2.5,35373,2019-12-26,2022-10-16
+Patna,10599,"Rajbansi Nagar, Patna - BSPCB",CPCB,2.5,12236102,2025-02-19,2026-12-08
+Patna,10670,"Muradpur, Patna - BSPCB",CPCB,3.0,35516,2019-12-26,2022-10-16
+Patna,10670,"Muradpur, Patna - BSPCB",CPCB,3.0,12236093,2025-02-19,2026-12-08
+Patna,10697,"Samanpura, Patna - BSPCB",CPCB,5.2,35635,2019-12-26,2022-10-16
+Patna,10697,"Samanpura, Patna - BSPCB",CPCB,5.2,12236111,2025-02-19,2026-12-07
+Patna,10630,"Govt. High School Shikarpur, Patna - BSPCB",CPCB,9.0,12236182,2025-02-19,2026-12-08
+Patna,10630,"Govt. High School Shikarpur, Patna - BSPCB",CPCB,9.0,35337,2020-03-31,2022-10-16
+Jodhpur,5587,"Collectorate, Jodhpur - RSPCB",CPCB,3.3,15227,2018-03-09,2022-10-31
+Jodhpur,5587,"Collectorate, Jodhpur - RSPCB",CPCB,3.3,12234814,2025-02-19,2026-12-08
+Jodhpur,3409401,"Samrat Ashok Udhyan, Jodhpur - RSPCB",CPCB,5.0,12237712,2025-02-19,2026-12-08
+Jodhpur,3409425,"Jhalamand, Jodhpur - RSPCB",CPCB,5.3,12237906,2025-02-19,2026-12-08
+Jodhpur,3409431,"Digari Kalan, Jodhpur - RSPCB",CPCB,8.6,12237960,2025-02-19,2026-12-08
+Jodhpur,3409445,"Mandor, Jodhpur - RSPCB",CPCB,13.5,12238059,2025-02-19,2026-12-08
+Bathinda,6939,"Hardev Nagar, Bathinda - PPCB",CPCB,4.4,20051,2018-08-10,2022-10-31
+Bathinda,6939,"Hardev Nagar, Bathinda - PPCB",CPCB,4.4,12235213,2025-02-19,2026-12-04
