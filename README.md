@@ -1,1 +1,97 @@
 # aqi-forecast
+
+Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
+
+> **Status: work in progress (Week 1 of 6, data collection).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+
+## Why
+
+PM2.5 is the pollutant behind most "Poor" to "Severe" AQI days in Indian cities. A one-day-ahead forecast helps people decide whether to exercise outdoors, send children to school or travel. The project asks a simple, measurable question: **can a model built from public station data beat "tomorrow will be like today" and the existing global forecast?**
+
+## Data
+
+| Source | What it gives | Used for |
+| --- | --- | --- |
+| [OpenAQ API v3](https://docs.openaq.org) | Readings from CPCB and state pollution control board reference monitors | The target: daily PM2.5 per station |
+| [Open-Meteo](https://open-meteo.com) | Historical and forecast weather | Features (planned, Day 4) |
+| [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) | CAMS global air-quality forecast | A baseline to beat (planned) |
+
+Only **reference monitors** (`monitor=true`) are used. Low-cost sensors drift and over-read in humid weather, so they are left out.
+
+### Cities and stations
+
+For each city, the 5 closest stations (within 25 km of the centre) that reported in the last 7 days were kept, with every PM2.5 sensor at those stations. The list is in [`data/stations.csv`](data/stations.csv).
+
+| City | PM2.5 sensors | Sensors with data before 2025 |
+| --- | ---: | ---: |
+| Ahmedabad | 10 | 5 |
+| Bathinda | 2 | 1 |
+| Bengaluru | 6 | 3 |
+| Chennai | 9 | 5 |
+| Delhi | 9 | 5 |
+| Hyderabad | 10 | 5 |
+| Jodhpur | 6 | 1 |
+| Kolkata | 10 | 5 |
+| Lucknow | 9 | 4 |
+| Mumbai | 7 | 3 |
+| Patna | 10 | 5 |
+| **Total** | **88** | **42** |
+
+### Finding: a 27-month gap in the public data
+
+Most CPCB stations on OpenAQ have **two** PM2.5 sensors:
+
+- an **old** sensor with data from about 2018 until **October 2022**
+- a **new** sensor with data from **19 February 2025** to today
+
+There is **no CPCB data on OpenAQ from November 2022 to February 2025**. The stations appear to have been re-registered with new sensor ids in February 2025. The one exception found so far is the US Embassy monitor in New Delhi (sensor 23534), which reports continuously from 2016.
+
+How the project handles it:
+
+- Both sensors are kept for each station, giving about 4 years of history before the gap and almost 2 years after it.
+- Lag features (planned) skip any day whose previous days fall inside the gap, instead of filling it with guesses.
+- The chronological split stays the same: train before July 2025, validate July to December 2025, test from January 2026.
+
+## Approach (planned)
+
+1. **Clean:** join each station's old and new sensor, drop days with under 75% hourly coverage, remove impossible values, average to one value per city per day.
+2. **Split by time, never randomly:** a random split would let the model see the future of the days it is tested on.
+3. **Baselines first:** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast.
+4. **Features:** PM2.5 lags (1, 2, 3, 7 days), rolling means, month, weekday, weather, and wind direction as sine and cosine. A test checks that no feature uses the target day's value.
+5. **Models:** linear regression, random forest, LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
+6. **Metrics:** MAE, RMSE, and how often the CPCB AQI category is right.
+7. **Ship:** a FastAPI service, a dashboard, a daily GitHub Actions job, weekly retraining that only replaces the model if the new one is better, and alerts when live error drifts.
+
+## Project layout
+
+```text
+aqi-forecast/
+  src/
+    openaq_client.py      one get() helper: base URL, API key header, timeout, error check
+    find_stations.py      finds active reference stations near each city, writes data/stations.csv
+    day1_first_call.py    first API call (one Delhi station)
+  data/
+    stations.csv          the chosen stations and sensors
+  requirements.txt
+```
+
+## Run it
+
+Needs Python 3 and a free OpenAQ API key from [explore.openaq.org](https://explore.openaq.org).
+
+```bash
+git clone https://github.com/Manmeetparmar/aqi-forecast.git
+cd aqi-forecast
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+echo "OPENAQ_API_KEY=your-key-here" > .env
+python3 -m src.find_stations
+```
+
+The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
+
+
+## Data credits
+
+Air-quality data from [OpenAQ](https://openaq.org), originally collected by the Central Pollution Control Board (CPCB), state pollution control boards and the US Department of State. Check OpenAQ's licence terms for each provider before reusing the data.
