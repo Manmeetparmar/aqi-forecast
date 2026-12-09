@@ -44,7 +44,7 @@ Most CPCB stations on OpenAQ have **two** PM2.5 sensors:
 - an **old** sensor with data from about 2018 until **October 2022**
 - a **new** sensor with data from **19 February 2025** to today
 
-There is **no CPCB data on OpenAQ from November 2022 to February 2025**. The stations appear to have been re-registered with new sensor ids in February 2025. The one exception found so far is the US Embassy monitor in New Delhi (sensor 23534), which reports continuously from 2016.
+There is **no CPCB data on OpenAQ from November 2022 to February 2025**. The stations appear to have been re-registered with new sensor ids in February 2025. The exceptions are the three US diplomatic monitors (AirNow): New Delhi (sensor 23534) and Mumbai (23320) report continuously from 2016, and Chennai (5077812) from October 2022.
 
 How the project handles it:
 
@@ -69,9 +69,11 @@ aqi-forecast/
   src/
     openaq_client.py      one get() helper: base URL, API key header, timeout, error check
     find_stations.py      finds active reference stations near each city, writes data/stations.csv
+    download_days.py      downloads daily PM2.5 for every sensor into data/raw/, one CSV each
     day1_first_call.py    first API call (one Delhi station)
   data/
     stations.csv          the chosen stations and sensors
+    raw/ one CSV per sensor (not in git: re-create with download_days)
   requirements.txt
 ```
 
@@ -87,7 +89,10 @@ source .venv/bin/activate
 pip install -r requirements.txt
 echo "OPENAQ_API_KEY=your-key-here" > .env
 python3 -m src.find_stations
+python3 -m src.download_days
 ```
+
+download_days makes about 130 calls with a 1.5-second pause (4 to 5 minutes) and skips sensors already saved, so it is safe to re-run.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
