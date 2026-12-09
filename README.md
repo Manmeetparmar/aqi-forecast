@@ -73,7 +73,7 @@ aqi-forecast/
     day1_first_call.py    first API call (one Delhi station)
   data/
     stations.csv          the chosen stations and sensors
-    raw/ one CSV per sensor (not in git: re-create with download_days)
+    raw/                  one CSV per sensor (not in git: re-create with download_days)
   requirements.txt
 ```
 
