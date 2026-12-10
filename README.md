@@ -13,10 +13,12 @@ PM2.5 is the pollutant behind most "Poor" to "Severe" AQI days in Indian cities.
 | Source | What it gives | Used for |
 | --- | --- | --- |
 | [OpenAQ API v3](https://docs.openaq.org) | Readings from CPCB and state pollution control board reference monitors | The target: daily PM2.5 per station |
-| [Open-Meteo](https://open-meteo.com) | Historical and forecast weather | Features (planned, Day 4) |
+| [Open-Meteo](https://open-meteo.com) | Historical and forecast weather | Features (planned, Day 4) to Features: daily temperature, humidity, rain, wind and sunshine per city |
 | [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) | CAMS global air-quality forecast | A baseline to beat (planned) |
 
 Only **reference monitors** (`monitor=true`) are used. Low-cost sensors drift and over-read in humid weather, so they are left out.
+
+Weather is taken at each city centre, with days cut at midnight IST (timezone=Asia/Kolkata) so they line up with OpenAQ's daily averages.
 
 ### Cities and stations
 
@@ -70,10 +72,11 @@ aqi-forecast/
     openaq_client.py      one get() helper: base URL, API key header, timeout, error check
     find_stations.py      finds active reference stations near each city, writes data/stations.csv
     download_days.py      downloads daily PM2.5 for every sensor into data/raw/, one CSV each
+    download_weather.py   downloads daily weather for each city into data/raw/weather/
     day1_first_call.py    first API call (one Delhi station)
   data/
     stations.csv          the chosen stations and sensors
-    raw/                  one CSV per sensor (not in git: re-create with download_days)
+    raw/                  one CSV per sensor, plus weather/ with one CSV per city (not in git)
   requirements.txt
 ```
 
@@ -90,9 +93,12 @@ pip install -r requirements.txt
 echo "OPENAQ_API_KEY=your-key-here" > .env
 python3 -m src.find_stations
 python3 -m src.download_days
+python3 -m src.download_weather
 ```
 
 download_days makes about 130 calls with a 1.5-second pause (4 to 5 minutes) and skips sensors already saved, so it is safe to re-run.
+
+download_weather needs no key. It waits 60 seconds between cities to stay within Open-Meteo's free limits, so it takes about 11 minutes.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
