@@ -13,7 +13,7 @@ PM2.5 is the pollutant behind most "Poor" to "Severe" AQI days in Indian cities.
 | Source | What it gives | Used for |
 | --- | --- | --- |
 | [OpenAQ API v3](https://docs.openaq.org) | Readings from CPCB and state pollution control board reference monitors | The target: daily PM2.5 per station |
-| [Open-Meteo](https://open-meteo.com) | Historical and forecast weather | Features (planned, Day 4) to Features: daily temperature, humidity, rain, wind and sunshine per city |
+| [Open-Meteo](https://open-meteo.com) | Historical and forecast weather | Features: daily temperature, humidity, rain, wind and sunshine per city |
 | [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) | CAMS global air-quality forecast | A baseline to beat (planned) |
 
 Only **reference monitors** (`monitor=true`) are used. Low-cost sensors drift and over-read in humid weather, so they are left out.
