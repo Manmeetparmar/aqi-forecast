@@ -228,3 +228,4 @@ __marimo__/
 # MacOS
 .DS_Store
 data/raw/
+data/processed/

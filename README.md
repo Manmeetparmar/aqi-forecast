@@ -54,6 +54,22 @@ How the project handles it:
 - Lag features (planned) skip any day whose previous days fall inside the gap, instead of filling it with guesses.
 - The chronological split stays the same: train before July 2025, validate July to December 2025, test from January 2026.
 
+### Cleaning
+
+`src/clean.py` checks every sensor-day against five rules, in this order:
+
+| Rule | Why | Days dropped |
+| --- | --- | ---: |
+| No value | OpenAQ returned no daily mean | 373 |
+| Too few hours | Under 75% of the day was measured (see below) | 22,044 |
+| Error code in the day | An hourly reading above 1,000 µg/m³, such as the 9,999.9 error code, is already mixed into the daily mean | 120 |
+| Stuck sensor | Highest and lowest reading less than 0.01 apart | 187 |
+| Too low to be real | Daily mean under 2 µg/m³ | 41 |
+
+42,720 of 65,485 sensor-days remain. A city's value for a day is the **median** of its stations, so one faulty station cannot move it, and `n_stations` records how many reported. The result is 16,460 city-days, each joined with that day's weather.
+
+**Hours stored twice.** Before 24 October 2024, OpenAQ's daily counts reach 48 readings a day, even for the US embassy monitors, which measure once an hour. Odd counts such as 47 are common, so only some hours were doubled, and a day's real number of hours cannot be recovered from the daily data. Days before that date need at least 36 readings, which guarantees 18 real hours (75%) even if every hour was doubled. Later days need 18. This keeps 16,460 city-days instead of 20,847 with a plain 18-reading rule. Whether the extra days would help the model is tested later.
+
 ## Approach (planned)
 
 1. **Clean:** join each station's old and new sensor, drop days with under 75% hourly coverage, remove impossible values, average to one value per city per day.
@@ -73,10 +89,12 @@ aqi-forecast/
     find_stations.py      finds active reference stations near each city, writes data/stations.csv
     download_days.py      downloads daily PM2.5 for every sensor into data/raw/, one CSV each
     download_weather.py   downloads daily weather for each city into data/raw/weather/
+    clean.py              applies the cleaning rules, one value per city per day, joins weather
     day1_first_call.py    first API call (one Delhi station)
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather/ with one CSV per city (not in git)
+    processed/            city_days.csv, the table the model uses (not in git)
   requirements.txt
 ```
 
@@ -94,11 +112,14 @@ echo "OPENAQ_API_KEY=your-key-here" > .env
 python3 -m src.find_stations
 python3 -m src.download_days
 python3 -m src.download_weather
+python3 -m src.clean
 ```
 
 download_days makes about 130 calls with a 1.5-second pause (4 to 5 minutes) and skips sensors already saved, so it is safe to re-run.
 
 download_weather needs no key. It waits 60 seconds between cities to stay within Open-Meteo's free limits, so it takes about 11 minutes.
+
+clean needs no network and takes a few seconds. It prints how many days each rule removes.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
