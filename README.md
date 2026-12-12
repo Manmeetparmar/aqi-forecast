@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 1 of 6, data collection).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 1 of 6: data collected, cleaned and explored).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -65,10 +65,33 @@ How the project handles it:
 | Error code in the day | An hourly reading above 1,000 µg/m³, such as the 9,999.9 error code, is already mixed into the daily mean | 120 |
 | Stuck sensor | Highest and lowest reading less than 0.01 apart | 187 |
 | Too low to be real | Daily mean under 2 µg/m³ | 41 |
+| Far above the other stations | Over 5 times the median of the city's other stations that day and over 100 µg/m³. Real events hit every station at once, so one station alone that high is a faulty sensor | 84 |
 
-42,720 of 65,485 sensor-days remain. A city's value for a day is the **median** of its stations, so one faulty station cannot move it, and `n_stations` records how many reported. The result is 16,460 city-days, each joined with that day's weather.
+42,636 of 65,485 sensor-days remain. A city's value for a day is the **median** of its stations, so one faulty station cannot move it, and `n_stations` records how many reported. The result is 16,460 city-days, each joined with that day's weather.
 
 **Hours stored twice.** Before 24 October 2024, OpenAQ's daily counts reach 48 readings a day, even for the US embassy monitors, which measure once an hour. Odd counts such as 47 are common, so only some hours were doubled, and a day's real number of hours cannot be recovered from the daily data. Days before that date need at least 36 readings, which guarantees 18 real hours (75%) even if every hour was doubled. Later days need 18. This keeps 16,460 city-days instead of 20,847 with a plain 18-reading rule. Whether the extra days would help the model is tested later.
+
+## What the data shows
+ 
+The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processed/city_days.csv`.
+ 
+![PM2.5 in 11 cities, monthly median](figures/01_cities_over_time.png)
+ 
+1. **The north is far dirtier.** Delhi's typical day is 67 µg/m³, above India's own 24-hour standard of 60 and 2.8 times Bengaluru's 24. The three dirtiest cities, Delhi, Lucknow and Patna, are all on the Indo-Gangetic Plain.
+ 
+![Median PM2.5 by city and month](figures/02_monthly_pattern.png)
+ 
+2. **The season matters more than anything else.** Almost every city is worst from November to January and cleanest in July and August, during the monsoon. Delhi's typical November day (184) is 6.5 times its typical August day (28). Cities in the south and west swing less: Ahmedabad 2.7 times, Bengaluru 2.9 times. The month will be a key feature, and errors will be reported by season.
+ 
+![PM2.5 around Diwali compared with the week before](figures/03_diwali.png)
+ 
+3. **Diwali doubles PM2.5 for a day or two.** Over 60 city-Diwalis, the worse of Diwali and the day after was a median 2.0 times the week before, and 82% rose by more than 20%. The peak is usually the day after (1.9 times, against 1.7 on Diwali itself), because the fireworks happen at night. The jump is biggest in Chennai (3.9 times) and smallest in Delhi (1.3 times), where crop-burning smoke has already raised the week before. Yesterday's PM2.5 can't warn a model about this, so a "days from Diwali" feature is planned.
+ 
+![PM2.5 against wind speed](figures/04_wind.png)
+ 
+4. **Wind looks powerful, but most of that is the season.** Over all days, PM2.5 falls from 53 on calm days (under 5 km/h) to 17 on windy ones (over 20 km/h). But windy days are mostly monsoon days. Compared with a typical day in the same city and month, calm days are only 4% dirtier and the windiest days 12% cleaner. Rain does more: days with over 20 mm of rain are 20% cleaner than usual. Weather features need the month next to them, and their effect will be modest.
+ 
+5. **A disagreement in Mumbai came from faulty CPCB sensors, not the US consulate monitor.** On days when both reported, they correlated at only 0.44. On the 9 worst days, old CPCB sensors read 300 to 600 µg/m³ while the consulate read normal values, for example 421 against 9 on 13 July 2022, in the middle of the monsoon. The sixth cleaning rule removes 84 such station-days across all cities, and Mumbai's correlation then rises to 0.76. So the 753 gap days when the consulate is Mumbai's only monitor are kept.
 
 ## Approach (planned)
 
@@ -95,6 +118,8 @@ aqi-forecast/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather/ with one CSV per city (not in git)
     processed/            city_days.csv, the table the model uses (not in git)
+  explore.ipynb           the notebook behind the findings and plots
+  figures/                the plots shown in this README
   requirements.txt
 ```
 
@@ -114,6 +139,8 @@ python3 -m src.download_days
 python3 -m src.download_weather
 python3 -m src.clean
 ```
+
+To redo the plots, open explore.ipynb in VS Code (choose the .venv kernel) and run all cells.
 
 download_days makes about 130 calls with a 1.5-second pause (4 to 5 minutes) and skips sensors already saved, so it is safe to re-run.
 
