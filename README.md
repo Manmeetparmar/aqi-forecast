@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 1 of 6: data collected, cleaned and explored).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -56,7 +56,7 @@ How the project handles it:
 
 ### Cleaning
 
-`src/clean.py` checks every sensor-day against five rules, in this order:
+`src/clean.py` checks every sensor-day against six rules, in this order:
 
 | Rule | Why | Days dropped |
 | --- | --- | ---: |
@@ -93,15 +93,37 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
  
 5. **A disagreement in Mumbai came from faulty CPCB sensors, not the US consulate monitor.** On days when both reported, they correlated at only 0.44. On the 9 worst days, old CPCB sensors read 300 to 600 µg/m³ while the consulate read normal values, for example 421 against 9 on 13 July 2022, in the middle of the monsoon. The sixth cleaning rule removes 84 such station-days across all cities, and Mumbai's correlation then rises to 0.76. So the 753 gap days when the consulate is Mumbai's only monitor are kept.
 
-## Approach (planned)
+## Approach
 
-1. **Clean:** join each station's old and new sensor, drop days with under 75% hourly coverage, remove impossible values, average to one value per city per day.
-2. **Split by time, never randomly:** a random split would let the model see the future of the days it is tested on.
+1. **Clean (done):** join each station's old and new sensor, drop days with under 75% hourly coverage, remove impossible values, average to one value per city per day.
+2. **Split by time, never randomly (done, see [the split](#train-validation-and-test-split)):** a random split would let the model see the future of the days it is tested on.
 3. **Baselines first:** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast.
 4. **Features:** PM2.5 lags (1, 2, 3, 7 days), rolling means, month, weekday, weather, and wind direction as sine and cosine. A test checks that no feature uses the target day's value.
 5. **Models:** linear regression, random forest, LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
 6. **Metrics:** MAE, RMSE, and how often the CPCB AQI category is right.
 7. **Ship:** a FastAPI service, a dashboard, a daily GitHub Actions job, weekly retraining that only replaces the model if the new one is better, and alerts when live error drifts.
+
+## Train, validation and test split
+
+[`src/split.py`](src/split.py) cuts the 16,460 city-days by date, at the same dates for all 11 cities:
+
+| Part | Dates | City-days | Share | Used for |
+| --- | --- | ---: | ---: | --- |
+| Train | 23 Mar 2016 to 30 Jun 2025 | 11,112 | 67.5% | Fitting the models |
+| Validation | 1 Jul to 31 Dec 2025 | 1,982 | 12.0% | Comparing models and choosing their settings |
+| Test | 1 Jan to 8 Dec 2026 | 3,366 | 20.4% | One final score, measured once, at the end |
+
+**Why by date and not at random.** The model will be used on the evening of one day to predict the next, knowing only the past, so the test has to work the same way. In the training data, PM2.5 on two days in a row correlates at 0.87. In a random split, most test days would have the day before and the day after in training, so the model would nearly know the answer and its score would look far better than it really is. It could also learn from 2026 and be tested on 2025, which no real forecast can do.
+
+**Why one date for all cities.** Nearby cities move together (Delhi and Lucknow correlate at 0.72 on the same day), so a day in Lucknow's training data would give away the same day in Delhi's test data.
+
+**Why these dates.**
+
+- Validation and test both come after the 2022 to 2025 gap, so they are measured on the new CPCB sensors, the ones the live forecast will use. Training still has February to June 2025 from those sensors.
+- Validation covers the monsoon, Diwali (20 October 2025) and the start of winter. Test covers almost a full year.
+- Every city has at least 167 days in validation and 260 in test.
+
+**The test set stays locked.** `split()` returns only train and validation. The test days come from a separate function, `test_part()`, which nothing will call until the final evaluation. Checking test scores while choosing a model would quietly turn the test set into a second validation set.
 
 ## Project layout
 
@@ -113,6 +135,7 @@ aqi-forecast/
     download_days.py      downloads daily PM2.5 for every sensor into data/raw/, one CSV each
     download_weather.py   downloads daily weather for each city into data/raw/weather/
     clean.py              applies the cleaning rules, one value per city per day, joins weather
+    split.py              splits the city-days by date into train, validation and test
     day1_first_call.py    first API call (one Delhi station)
   data/
     stations.csv          the chosen stations and sensors
@@ -138,6 +161,7 @@ python3 -m src.find_stations
 python3 -m src.download_days
 python3 -m src.download_weather
 python3 -m src.clean
+python3 -m src.split
 ```
 
 To redo the plots, open explore.ipynb in VS Code (choose the .venv kernel) and run all cells.
@@ -148,9 +172,23 @@ download_weather needs no key. It waits 60 seconds between cities to stay within
 
 clean needs no network and takes a few seconds. It prints how many days each rule removes.
 
+split needs no network. It prints the three date ranges and how many days each city has in each part.
+
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
+## Roadmap
+
+- [x] Week 1: choose stations in 11 cities, download daily PM2.5 and weather, clean, explore
+- [ ] Week 2: chronological split (done), metrics, baselines, features, linear regression
+- [ ] Week 3: random forest, LightGBM, MLP, error analysis, one run on the test set
+- [ ] Week 4: SQLite storage and the daily update and predict pipeline
+- [ ] Week 5: API, dashboard, Docker, scheduled job, deployment
+- [ ] Week 6: retraining, monitoring, results write-up, demo video
 
 ## Data credits
 
 Air-quality data from [OpenAQ](https://openaq.org), originally collected by the Central Pollution Control Board (CPCB), state pollution control boards and the US Department of State. Check OpenAQ's licence terms for each provider before reusing the data.
+
+## Author
+
+Manmeet Parmar, B.Tech CSE, IIT Jodhpur.
