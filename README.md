@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date, metrics written and tested).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -100,7 +100,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 3. **Baselines first:** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast.
 4. **Features:** PM2.5 lags (1, 2, 3, 7 days), rolling means, month, weekday, weather, and wind direction as sine and cosine. A test checks that no feature uses the target day's value.
 5. **Models:** linear regression, random forest, LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
-6. **Metrics:** MAE, RMSE, and how often the CPCB AQI category is right.
+6. **Metrics (done, see [Metrics](#metrics)):** MAE, RMSE, and how often the CPCB AQI category is right.
 7. **Ship:** a FastAPI service, a dashboard, a daily GitHub Actions job, weekly retraining that only replaces the model if the new one is better, and alerts when live error drifts.
 
 ## Train, validation and test split
@@ -125,6 +125,35 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 
 **The test set stays locked.** `split()` returns only train and validation. The test days come from a separate function, `test_part()`, which nothing will call until the final evaluation. Checking test scores while choosing a model would quietly turn the test set into a second validation set.
 
+## Metrics
+
+[`src/metrics.py`](src/metrics.py) scores every forecast the same way, from the baselines to the final model:
+
+| Metric | What it says | Why it's here |
+| --- | --- | --- |
+| MAE | The average miss, in µg/m³ | Easy to read: "off by 15 on a typical day" |
+| RMSE | Like MAE, but each miss is squared before averaging | Punishes big misses, such as a missed Diwali or smog day |
+| Category accuracy | How often the forecast falls in the same CPCB AQI category as the real value | It is what a person reading the forecast acts on |
+
+Reporting both MAE and RMSE shows whether the errors are steady or come as a few large misses. Two forecasts that both miss by 5 on average can have an RMSE of 5 (off by 5 every day) or 10 (perfect on three days, off by 20 on the fourth). One of the tests checks exactly this.
+
+**AQI categories.** CPCB's National AQI bands for 24-hour PM2.5, with how the city-days fall into them:
+
+| Category | PM2.5 (µg/m³) | Train days | Validation days |
+| --- | ---: | ---: | ---: |
+| Good | 0 to 30 | 31.7% | 49.4% |
+| Satisfactory | 31 to 60 | 32.5% | 26.9% |
+| Moderate | 61 to 90 | 17.9% | 15.5% |
+| Poor | 91 to 120 | 8.3% | 4.2% |
+| Very Poor | 121 to 250 | 8.3% | 3.5% |
+| Severe | above 250 | 1.3% | 0.4% |
+
+CPCB's table uses whole numbers, but daily means are decimals, so each band includes its upper limit: 30.0 is Good and 30.5 is Satisfactory.
+
+Half of the validation days are Good, because validation includes the monsoon. A forecast that always said "Good" would be right about half the time, so category accuracy is only ever reported next to the baselines. As a floor, always forecasting the training median (44.7) scores an MAE of 26.6, an RMSE of 37.6 and 26.9% category accuracy on validation.
+
+**Tests.** [`tests/test_metrics.py`](tests/test_metrics.py) checks each metric on small examples worked out by hand, every category edge (30, 30.5, 60, 61 and so on), and that bad input (different lengths, a single number, missing values) raises an error instead of returning a wrong score.
+
 ## Project layout
 
 ```text
@@ -136,7 +165,10 @@ aqi-forecast/
     download_weather.py   downloads daily weather for each city into data/raw/weather/
     clean.py              applies the cleaning rules, one value per city per day, joins weather
     split.py              splits the city-days by date into train, validation and test
+    metrics.py            MAE, RMSE and AQI category accuracy, used to score every forecast
     day1_first_call.py    first API call (one Delhi station)
+  tests/
+    test_metrics.py       hand-worked checks for metrics.py
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather/ with one CSV per city (not in git)
@@ -162,6 +194,8 @@ python3 -m src.download_days
 python3 -m src.download_weather
 python3 -m src.clean
 python3 -m src.split
+python3 -m src.metrics
+python3 -m pytest
 ```
 
 To redo the plots, open explore.ipynb in VS Code (choose the .venv kernel) and run all cells.
@@ -174,12 +208,16 @@ clean needs no network and takes a few seconds. It prints how many days each rul
 
 split needs no network. It prints the three date ranges and how many days each city has in each part.
 
+metrics needs no network. It prints the share of days in each AQI category and the score of a forecast that always says the training median.
+
+`python3 -m pytest` runs the 17 tests in under a second. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
 ## Roadmap
 
 - [x] Week 1: choose stations in 11 cities, download daily PM2.5 and weather, clean, explore
-- [ ] Week 2: chronological split (done), metrics, baselines, features, linear regression
+- [ ] Week 2: chronological split and metrics (done), baselines, features, linear regression
 - [ ] Week 3: random forest, LightGBM, MLP, error analysis, one run on the test set
 - [ ] Week 4: SQLite storage and the daily update and predict pipeline
 - [ ] Week 5: API, dashboard, Docker, scheduled job, deployment
