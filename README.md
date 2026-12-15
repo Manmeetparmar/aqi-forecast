@@ -236,7 +236,7 @@ metrics needs no network. It prints the share of days in each AQI category and t
 
 baselines needs no network. It prints the scores of the four baselines and saves them per city to `results/baselines_val.csv`.
 
-`python3 -m pytest` runs the 17 tests in under a second. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 21 tests in under a second. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
