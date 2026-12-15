@@ -1,0 +1,49 @@
+city,baseline,days,mae,rmse,category_acc
+Ahmedabad,persistence,173,8.502,17.575,0.705
+Ahmedabad,mean_7d,173,12.241,21.152,0.601
+Ahmedabad,last_week,173,15.911,29.852,0.572
+Ahmedabad,train_median,173,22.862,29.157,0.243
+Bathinda,persistence,144,14.961,33.612,0.736
+Bathinda,mean_7d,144,14.571,27.133,0.688
+Bathinda,last_week,144,20.069,38.118,0.66
+Bathinda,train_median,144,28.89,35.752,0.201
+Bengaluru,persistence,175,5.652,8.147,0.88
+Bengaluru,mean_7d,175,7.335,10.478,0.834
+Bengaluru,last_week,175,10.467,14.498,0.789
+Bengaluru,train_median,175,23.434,26.085,0.257
+Chennai,persistence,173,8.2,14.14,0.763
+Chennai,mean_7d,173,9.465,15.982,0.717
+Chennai,last_week,173,12.785,20.267,0.642
+Chennai,train_median,173,22.215,24.422,0.202
+Delhi,persistence,184,18.573,30.827,0.685
+Delhi,mean_7d,184,23.415,38.455,0.636
+Delhi,last_week,184,30.707,52.116,0.484
+Delhi,train_median,184,61.04,88.131,0.212
+Hyderabad,persistence,173,5.947,8.172,0.676
+Hyderabad,mean_7d,173,7.101,9.74,0.653
+Hyderabad,last_week,173,9.153,12.893,0.618
+Hyderabad,train_median,173,11.097,12.573,0.717
+Jodhpur,persistence,175,7.244,10.711,0.84
+Jodhpur,mean_7d,175,8.441,12.323,0.749
+Jodhpur,last_week,175,11.53,16.625,0.709
+Jodhpur,train_median,175,21.855,24.689,0.286
+Kolkata,persistence,170,7.441,11.127,0.753
+Kolkata,mean_7d,170,9.694,14.562,0.735
+Kolkata,last_week,170,14.092,20.94,0.641
+Kolkata,train_median,170,32.993,37.87,0.1
+Lucknow,persistence,170,10.145,20.425,0.706
+Lucknow,mean_7d,170,11.728,19.343,0.641
+Lucknow,last_week,170,16.758,28.545,0.553
+Lucknow,train_median,170,28.041,33.678,0.171
+Mumbai,persistence,175,6.871,9.566,0.777
+Mumbai,mean_7d,175,8.161,11.824,0.72
+Mumbai,last_week,175,11.62,17.034,0.611
+Mumbai,train_median,175,20.672,22.241,0.234
+Patna,persistence,175,9.032,13.46,0.714
+Patna,mean_7d,175,9.966,14.457,0.634
+Patna,last_week,175,14.703,20.772,0.474
+Patna,train_median,175,20.711,24.245,0.331
+All cities,persistence,1887,9.284,17.957,0.749
+All cities,mean_7d,1887,11.11,19.569,0.692
+All cities,last_week,1887,15.256,27.116,0.613
+All cities,train_median,1887,26.843,38.124,0.27

@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date, metrics written and tested).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -51,7 +51,7 @@ There is **no CPCB data on OpenAQ from November 2022 to February 2025**. The sta
 How the project handles it:
 
 - Both sensors are kept for each station, giving about 4 years of history before the gap and almost 2 years after it.
-- Lag features (planned) skip any day whose previous days fall inside the gap, instead of filling it with guesses.
+- The baselines (and later the lag features) leave out any forecast whose earlier days are missing or fall inside the gap, instead of filling them with guesses.
 - The chronological split stays the same: train before July 2025, validate July to December 2025, test from January 2026.
 
 ### Cleaning
@@ -97,7 +97,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 
 1. **Clean (done):** join each station's old and new sensor, drop days with under 75% hourly coverage, remove impossible values, average to one value per city per day.
 2. **Split by time, never randomly (done, see [the split](#train-validation-and-test-split)):** a random split would let the model see the future of the days it is tested on.
-3. **Baselines first:** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast.
+3. **Baselines first (done, see [Baselines](#baselines)):** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast (planned).
 4. **Features:** PM2.5 lags (1, 2, 3, 7 days), rolling means, month, weekday, weather, and wind direction as sine and cosine. A test checks that no feature uses the target day's value.
 5. **Models:** linear regression, random forest, LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
 6. **Metrics (done, see [Metrics](#metrics)):** MAE, RMSE, and how often the CPCB AQI category is right.
@@ -154,6 +154,25 @@ Half of the validation days are Good, because validation includes the monsoon. A
 
 **Tests.** [`tests/test_metrics.py`](tests/test_metrics.py) checks each metric on small examples worked out by hand, every category edge (30, 30.5, 60, 61 and so on), and that bad input (different lengths, a single number, missing values) raises an error instead of returning a wrong score.
 
+## Baselines
+
+Before any model, [`src/baselines.py`](src/baselines.py) measures four simple forecasts on the validation days. Every model has to beat the best of them.
+
+| Baseline | Tomorrow's forecast | MAE | RMSE | Category accuracy |
+| --- | --- | ---: | ---: | ---: |
+| Persistence | Today's value | **9.3** | **18.0** | **74.9%** |
+| 7-day mean | The mean of the last 7 days | 11.1 | 19.6 | 69.2% |
+| Same day last week | The value 7 days earlier | 15.3 | 27.1 | 61.3% |
+| Training median | Always 44.7 | 26.8 | 38.1 | 27.0% |
+
+All four are scored on the same 1,887 of the 1,982 validation days, the days where every one of them has a forecast. Scores for each city are in [`results/baselines_val.csv`](results/baselines_val.csv).
+
+1. **Persistence is the one to beat.** It wins in 10 of the 11 cities, because PM2.5 changes slowly from one day to the next. The exception is Bathinda (7-day mean 14.6 against 15.0), which has a single station, so one bad reading moves the whole city.
+2. **Errors are more than twice as large in winter.** Persistence misses by about 5 to 7 µg/m³ on a typical July to September day and by about 13 from October to December, when pollution is higher and changes faster. Delhi is the hardest city (MAE 18.6), Bengaluru the easiest (5.7).
+3. **Persistence is always one day late.** Its biggest misses come in pairs: it misses a spike on the day it happens, then forecasts the spike again the day after it has gone. Lucknow read 100 on Diwali (20 October 2025), 242 the day after and 72 the day after that, giving two misses of 142 and 170. Misses like these are why RMSE (18.0) is almost twice MAE (9.3), and they are where weather and festival dates should help a model most.
+
+**No peeking at the day being forecast.** Each forecast uses only the days before it. Missing days are kept as gaps rather than skipped over, so "yesterday" always means the calendar day before. When the earlier days are missing, or fall in the 2022 to 2025 gap, there is no forecast for that day. [`tests/test_baselines.py`](tests/test_baselines.py) checks this on small examples worked out by hand: a missing day leaves a gap, the weekly baselines use the right days, two cities never mix, and changing a day's real value never changes its own forecast.
+
 ## Project layout
 
 ```text
@@ -166,15 +185,19 @@ aqi-forecast/
     clean.py              applies the cleaning rules, one value per city per day, joins weather
     split.py              splits the city-days by date into train, validation and test
     metrics.py            MAE, RMSE and AQI category accuracy, used to score every forecast
+    baselines.py          four simple forecasts and their scores, the bar every model must beat
     day1_first_call.py    first API call (one Delhi station)
   tests/
     test_metrics.py       hand-worked checks for metrics.py
+    test_baselines.py     checks that baselines use the right days and never the day they forecast
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather/ with one CSV per city (not in git)
     processed/            city_days.csv, the table the model uses (not in git)
   explore.ipynb           the notebook behind the findings and plots
   figures/                the plots shown in this README
+  results/
+    baselines_val.csv     each baseline's MAE, RMSE and category accuracy per city, on validation
   requirements.txt
 ```
 
@@ -195,6 +218,7 @@ python3 -m src.download_weather
 python3 -m src.clean
 python3 -m src.split
 python3 -m src.metrics
+python3 -m src.baselines
 python3 -m pytest
 ```
 
@@ -210,6 +234,8 @@ split needs no network. It prints the three date ranges and how many days each c
 
 metrics needs no network. It prints the share of days in each AQI category and the score of a forecast that always says the training median.
 
+baselines needs no network. It prints the scores of the four baselines and saves them per city to `results/baselines_val.csv`.
+
 `python3 -m pytest` runs the 17 tests in under a second. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
@@ -217,7 +243,7 @@ The key is read from `.env`, which git ignores, so it never reaches GitHub. `fin
 ## Roadmap
 
 - [x] Week 1: choose stations in 11 cities, download daily PM2.5 and weather, clean, explore
-- [ ] Week 2: chronological split and metrics (done), baselines, features, linear regression
+- [ ] Week 2: chronological split, metrics and baselines (done), features, linear regression
 - [ ] Week 3: random forest, LightGBM, MLP, error analysis, one run on the test set
 - [ ] Week 4: SQLite storage and the daily update and predict pipeline
 - [ ] Week 5: API, dashboard, Docker, scheduled job, deployment
