@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -51,7 +51,7 @@ There is **no CPCB data on OpenAQ from November 2022 to February 2025**. The sta
 How the project handles it:
 
 - Both sensors are kept for each station, giving about 4 years of history before the gap and almost 2 years after it.
-- The baselines (and later the lag features) leave out any forecast whose earlier days are missing or fall inside the gap, instead of filling them with guesses.
+- The baselines and the lag features leave any value empty when its earlier days are missing or fall inside the gap, instead of filling them with guesses.
 - The chronological split stays the same: train before July 2025, validate July to December 2025, test from January 2026.
 
 ### Cleaning
@@ -85,7 +85,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
  
 ![PM2.5 around Diwali compared with the week before](figures/03_diwali.png)
  
-3. **Diwali doubles PM2.5 for a day or two.** Over 60 city-Diwalis, the worse of Diwali and the day after was a median 2.0 times the week before, and 82% rose by more than 20%. The peak is usually the day after (1.9 times, against 1.7 on Diwali itself), because the fireworks happen at night. The jump is biggest in Chennai (3.9 times) and smallest in Delhi (1.3 times), where crop-burning smoke has already raised the week before. Yesterday's PM2.5 can't warn a model about this, so a "days from Diwali" feature is planned.
+3. **Diwali doubles PM2.5 for a day or two.** Over 60 city-Diwalis, the worse of Diwali and the day after was a median 2.0 times the week before, and 82% rose by more than 20%. The peak is usually the day after (1.9 times, against 1.7 on Diwali itself), because the fireworks happen at night. The jump is biggest in Chennai (3.9 times) and smallest in Delhi (1.3 times), where crop-burning smoke has already raised the week before. Yesterday's PM2.5 can't warn a model about this, so the features include a Diwali flag (see [Features](#features)).
  
 ![PM2.5 against wind speed](figures/04_wind.png)
  
@@ -98,7 +98,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 1. **Clean (done):** join each station's old and new sensor, drop days with under 75% hourly coverage, remove impossible values, average to one value per city per day.
 2. **Split by time, never randomly (done, see [the split](#train-validation-and-test-split)):** a random split would let the model see the future of the days it is tested on.
 3. **Baselines first (done, see [Baselines](#baselines)):** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast (planned).
-4. **Features:** PM2.5 lags (1, 2, 3, 7 days), rolling means, month, weekday, weather, and wind direction as sine and cosine. A test checks that no feature uses the target day's value.
+4. **Features (done, see [Features](#features)):** PM2.5 lags (1, 2, 3, 7 days), 3- and 7-day means, weather, wind direction as sine and cosine, month, weekday and a Diwali flag. A test checks that no feature uses the target day's value or any later day.
 5. **Models:** linear regression, random forest, LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
 6. **Metrics (done, see [Metrics](#metrics)):** MAE, RMSE, and how often the CPCB AQI category is right.
 7. **Ship:** a FastAPI service, a dashboard, a daily GitHub Actions job, weekly retraining that only replaces the model if the new one is better, and alerts when live error drifts.
@@ -173,6 +173,27 @@ All four are scored on the same 1,887 of the 1,982 validation days, the days whe
 
 **No peeking at the day being forecast.** Each forecast uses only the days before it. Missing days are kept as gaps rather than skipped over, so "yesterday" always means the calendar day before. When the earlier days are missing, or fall in the 2022 to 2025 gap, there is no forecast for that day. [`tests/test_baselines.py`](tests/test_baselines.py) checks this on small examples worked out by hand: a missing day leaves a gap, the weekly baselines use the right days, two cities never mix, and changing a day's real value never changes its own forecast.
 
+## Features
+
+[`src/features.py`](src/features.py) turns each city-day into the 17 numbers a model will get. Each row is the day being forecast, and the forecast is made the evening before.
+
+| Group | Features | Why |
+| --- | --- | --- |
+| Recent PM2.5 | `lag_1`, `lag_2`, `lag_3`, `lag_7`: the value 1, 2, 3 and 7 days before | Yesterday is the best single clue. Older days show the trend, and 7 days back can catch a weekly cycle |
+| Smoothed PM2.5 | `mean_3d`, `mean_7d`: the mean of the 3 and 7 days before | Less thrown off by one odd day |
+| Weather | Mean temperature, humidity, rain, mean and highest wind speed, sunshine | Wind and rain clear the air, and cold, still days trap it |
+| Wind direction | `wind_sin`, `wind_cos` | Wind from 350° and from 10° is almost the same wind, but as plain numbers they are 340 apart. Sine and cosine put the directions on a circle, so they come out close |
+| Calendar | `month` (1 to 12), `weekday` (0 = Monday), `diwali` (1 on Diwali and the day after) | The season is the biggest pattern in the data, and Diwali doubles PM2.5 for a day or two |
+
+**Weather is for the day being forecast.** The live forecast will use tomorrow's weather forecast, which exists the evening before. Training uses the weather that actually happened, which is like having a perfect weather forecast, so validation scores may be slightly better than live ones. `n_stations` is left out on purpose: how many stations report on the day being forecast isn't known the evening before.
+
+1. **Yesterday is the strongest clue.** On the training days, `lag_1` correlates with the day's PM2.5 at 0.87, `mean_3d` at 0.85 and `lag_7` at 0.69. Temperature (-0.44) and the highest wind speed (-0.31) are the strongest weather links: cold, still days are dirtier.
+2. **Correlation misses the season.** `month` correlates at only 0.06, even though the season is the biggest pattern in the data (finding 2 above). Correlation only measures straight-line links. PM2.5 falls from January to August and rises again by November, so a straight line through it is almost flat. A tree model can still split on it, for example "November to January".
+3. **One missing day leaves gaps in later rows too.** A missing day takes `lag_1` away from the next day, `lag_2` from the day after, and so on up to `lag_7`. Only 6,502 of the 11,112 training days (59%) have every feature, against 1,812 of 1,982 validation days (91%), because the old sensors before 2022 have more scattered missing days. Gaps stay empty rather than being filled with guesses. Each model will either use only complete rows or handle the gaps itself, and the looser cleaning rule, which keeps more days, is worth testing.
+4. **The Diwali flag is the only warning of the jump.** In Lucknow on 21 October 2025, the day after Diwali, PM2.5 was 242 while `lag_1` was 100 and `mean_7d` 77. Every PM2.5 feature pointed low. Only `diwali = 1` said the day was unusual.
+
+**No feature sees the day it forecasts, or any day after it.** [`tests/test_features.py`](tests/test_features.py) builds the features for 20 made-up days. Then, for each day, it changes that day's PM2.5 and every later day's to 999 and checks that the day's own features stay exactly the same. If any feature used the target day or the future (for example a rolling mean without the one-day shift, or a centred window), its value would change and the test would fail. Three more tests check the lags and means on numbers worked out by hand, that wind from 350° and from 10° comes out close together, and that the Diwali flag is set on Diwali and the day after only.
+
 ## Project layout
 
 ```text
@@ -186,10 +207,12 @@ aqi-forecast/
     split.py              splits the city-days by date into train, validation and test
     metrics.py            MAE, RMSE and AQI category accuracy, used to score every forecast
     baselines.py          four simple forecasts and their scores, the bar every model must beat
+    features.py           builds the 17 inputs for each day: PM2.5 lags and means, weather, calendar
     day1_first_call.py    first API call (one Delhi station)
   tests/
     test_metrics.py       hand-worked checks for metrics.py
     test_baselines.py     checks that baselines use the right days and never the day they forecast
+    test_features.py      checks that no feature uses the day being forecast or any later day
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather/ with one CSV per city (not in git)
@@ -219,6 +242,7 @@ python3 -m src.clean
 python3 -m src.split
 python3 -m src.metrics
 python3 -m src.baselines
+python3 -m src.features
 python3 -m pytest
 ```
 
@@ -236,6 +260,8 @@ metrics needs no network. It prints the share of days in each AQI category and t
 
 baselines needs no network. It prints the scores of the four baselines and saves them per city to `results/baselines_val.csv`.
 
+features needs no network. It prints how many days have every feature, each feature's correlation with PM2.5, and the features of one example day.
+
 `python3 -m pytest` runs the 21 tests in under a second. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
@@ -243,7 +269,7 @@ The key is read from `.env`, which git ignores, so it never reaches GitHub. `fin
 ## Roadmap
 
 - [x] Week 1: choose stations in 11 cities, download daily PM2.5 and weather, clean, explore
-- [ ] Week 2: chronological split, metrics and baselines (done), features, linear regression
+- [ ] Week 2: chronological split, metrics, baselines and features (done), linear regression
 - [ ] Week 3: random forest, LightGBM, MLP, error analysis, one run on the test set
 - [ ] Week 4: SQLite storage and the daily update and predict pipeline
 - [ ] Week 5: API, dashboard, Docker, scheduled job, deployment
