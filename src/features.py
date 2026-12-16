@@ -49,13 +49,13 @@ def add_features(days):
     return out
 
 if __name__ == "__main__":
-    train, val =split(load_days())
+    train, val = split(load_days())
     table = add_features(pd.concat([train, val])).dropna(subset=["pm25"])
     parts = {"train": table[table["date"] < VAL_START], "val": table[table["date"] >= VAL_START]}
 
     print(f"{len(FEATURES)} features\n")
     for name, part in parts.items():
-        complete = part[FEATURES].notna().all(axis =1)
+        complete = part[FEATURES].notna().all(axis=1)
         print(f"{name:<5} {len(part):>6} days, {complete.sum():>6} have every feature ({complete.mean():.0%})")
 
     print("\nDays with a value, per PM2.5 feature (train)")
@@ -68,4 +68,3 @@ if __name__ == "__main__":
     row = table[(table["city"] == "Lucknow") & (table["date"] == "2025-10-21")]
     print("\nLucknow, 21 Oct 2025 (the day after Diwali)")
     print(row[["pm25"] + FEATURES].T.round(1).to_string(header=False))
-

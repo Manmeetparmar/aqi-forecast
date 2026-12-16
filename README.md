@@ -262,7 +262,7 @@ baselines needs no network. It prints the scores of the four baselines and saves
 
 features needs no network. It prints how many days have every feature, each feature's correlation with PM2.5, and the features of one example day.
 
-`python3 -m pytest` runs the 21 tests in under a second. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 25 tests in under a second. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
