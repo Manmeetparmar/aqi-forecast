@@ -290,7 +290,7 @@ features needs no network. It prints how many days have every feature, each feat
 
 linear needs no network and takes a few seconds. It prints the scores of both linear models next to persistence and the 7-day mean, the MAE per city, and the weights of the 17-feature model. It saves the scores per city to `results/linear_val.csv`.
 
-`python3 -m pytest` runs the 25 tests in under a second. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 27 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
