@@ -21,13 +21,13 @@ def add_baselines(days):
         parts.append(one.reset_index())
     return pd.concat(parts, ignore_index=True)
 
-def score_table(rows):
+def score_table(rows, names):
     results = []
     groups = list(rows.groupby("city")) + [("All cities", rows)]
     for city, part in groups:
-        for name in BASELINES:
+        for name in names:
             result = score(part["pm25"], part[name])
-            results.append({"city": city, "baseline": name, "days": len(part), **result})
+            results.append({"city": city, "model": name, "days": len(part), **result})
     return pd.DataFrame(results)
 
 if __name__ == "__main__":
@@ -38,15 +38,15 @@ if __name__ == "__main__":
     rows = days[days["date"] >= VAL_START].dropna(subset=["pm25"] + BASELINES)
     print(f"Scored on {len(rows)} of {len(val)} validation days (every baseline has a forecast)\n")
 
-    table = score_table(rows)
+    table = score_table(rows, BASELINES)
     Path("results").mkdir(exist_ok=True)
     table.round(3).to_csv("results/baselines_val.csv", index=False)
 
-    overall = table[table["city"] == "All cities"].set_index("baseline")
+    overall = table[table["city"] == "All cities"].set_index("model")
     print("All cities")
     print(overall[["mae", "rmse", "category_acc"]].round(3))
 
-    mae = table.pivot(index="city", columns="baseline", values="mae")
+    mae = table.pivot(index="city", columns="model", values="mae")
     mae = mae.reindex(index=table["city"].unique(), columns=BASELINES)
     mae["best"] = mae.idxmin(axis=1)
     print("\nMAE per city (µg/m³, lower is better)")

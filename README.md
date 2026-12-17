@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -99,7 +99,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 2. **Split by time, never randomly (done, see [the split](#train-validation-and-test-split)):** a random split would let the model see the future of the days it is tested on.
 3. **Baselines first (done, see [Baselines](#baselines)):** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast (planned).
 4. **Features (done, see [Features](#features)):** PM2.5 lags (1, 2, 3, 7 days), 3- and 7-day means, weather, wind direction as sine and cosine, month, weekday and a Diwali flag. A test checks that no feature uses the target day's value or any later day.
-5. **Models:** linear regression, random forest, LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
+5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest, LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
 6. **Metrics (done, see [Metrics](#metrics)):** MAE, RMSE, and how often the CPCB AQI category is right.
 7. **Ship:** a FastAPI service, a dashboard, a daily GitHub Actions job, weekly retraining that only replaces the model if the new one is better, and alerts when live error drifts.
 
@@ -194,6 +194,28 @@ All four are scored on the same 1,887 of the 1,982 validation days, the days whe
 
 **No feature sees the day it forecasts, or any day after it.** [`tests/test_features.py`](tests/test_features.py) builds the features for 20 made-up days. Then, for each day, it changes that day's PM2.5 and every later day's to 999 and checks that the day's own features stay exactly the same. If any feature used the target day or the future (for example a rolling mean without the one-day shift, or a centred window), its value would change and the test would fail. Three more tests check the lags and means on numbers worked out by hand, that wind from 350° and from 10° comes out close together, and that the Diwali flag is set on Diwali and the day after only.
 
+## Linear regression
+
+[`src/linear.py`](src/linear.py) fits the first real model. Linear regression forecasts with one formula: a starting value plus a weight times each feature. It picks the weights that make the squared misses on the training days as small as possible. Each feature is first scaled to a mean of 0 and a standard deviation of 1, using the training days only, so that all the weights are in the same units and can be compared.
+
+Linear regression can't use a day with a missing feature, so it trains on the 6,502 complete training days and is scored on the 1,812 complete validation days (of 1,982). Persistence and the 7-day mean are scored again on exactly those days, so every row below is measured on the same days. Two versions are compared: all 17 features, and the 9 that are left without the weather.
+
+| Forecast | MAE | RMSE | Category accuracy | Average error |
+| --- | ---: | ---: | ---: | ---: |
+| Persistence (today's value) | 9.3 | 18.2 | 74.9% | -0.4 |
+| 7-day mean | 11.0 | 19.6 | 69.5% | -1.5 |
+| Linear, all 17 features | 10.4 | 17.1 | 71.3% | +4.7 |
+| Linear, without weather (9 features) | **9.2** | **16.6** | **75.1%** | +1.5 |
+
+The average error is the forecast minus the real value, averaged over the days, so above 0 means the forecasts run high. Persistence's RMSE is 18.2 here against 18.0 in the Baselines table because these are 75 fewer days. Scores for each city are in [`results/linear_val.csv`](results/linear_val.csv).
+
+1. **Without weather, linear regression beats persistence, but only just.** The clear gain is RMSE (16.6 against 18.2). MAE is 9.2 against 9.3, and category accuracy is a tie. It wins in 6 of the 11 cities, most in Delhi (17.3 against 18.6) and Patna (8.0 against 9.1), and loses in the other 5, most in Bengaluru (6.7 against 5.7). One formula has to fit all 11 cities. One model per city is tested in Week 3.
+2. **The full model is better on RMSE but worse on MAE.** Linear regression is trained to make squared misses small, and RMSE is the score built on squared misses, so RMSE is what it improves (17.1 against 18.2). But its forecasts also run 4.7 µg/m³ high on average, which costs it on the many ordinary days, and MAE counts every day equally (10.4 against 9.3). Its lowest forecast is -8.0: a straight line doesn't know that PM2.5 can't go below zero.
+3. **Weather made it worse, and wind is one reason.** The model learned that calm days are dirtier: 0.67 µg/m³ more for each km/h less wind. But in Open-Meteo's data all 11 cities are calmer in 2025 than their average over earlier years. Delhi's mean wind speed was between 8.9 and 10.0 km/h every year from 2016 to 2024, then 6.6 in 2025. So on the validation days the model expects dirtier air than there is. A drop that sudden could be a change in how Open-Meteo builds its historical data rather than in the weather itself. That is checked next, by downloading the same days from a single weather model (ERA5) and comparing.
+4. **How to read the weights.** Scaled, `lag_1` has by far the largest weight: 34 µg/m³ for each standard deviation it rises. The Diwali flag looks small when scaled (2.2), but unscaled it adds 29 µg/m³ on Diwali and the day after. It is 1 on so few days that one standard deviation is a tiny step. A scaled weight shows how much a feature moves the forecast on ordinary days, not how big its effect is when it happens. `lag_2` gets a negative weight (-7.8) because it moves together with `lag_1` and `mean_3d`. The weights of features that overlap like this can't be read one at a time.
+
+**Tests.** [`tests/test_linear.py`](tests/test_linear.py) checks that the model learns an exact rule from made-up days (PM2.5 = 0.8 × `lag_1` + 2 × `month` + 5) and that undoing the scaling gives back the weights 0.8 and 2. A second test checks that every feature a model uses is one of the 17 that the leak test in `test_features.py` covers, so a model can't be handed the day's own PM2.5 by mistake.
+
 ## Project layout
 
 ```text
@@ -208,11 +230,13 @@ aqi-forecast/
     metrics.py            MAE, RMSE and AQI category accuracy, used to score every forecast
     baselines.py          four simple forecasts and their scores, the bar every model must beat
     features.py           builds the 17 inputs for each day: PM2.5 lags and means, weather, calendar
+    linear.py             linear regression, with and without weather, scored against persistence
     day1_first_call.py    first API call (one Delhi station)
   tests/
     test_metrics.py       hand-worked checks for metrics.py
     test_baselines.py     checks that baselines use the right days and never the day they forecast
     test_features.py      checks that no feature uses the day being forecast or any later day
+    test_linear.py        checks the model learns a known rule and only uses checked features
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather/ with one CSV per city (not in git)
@@ -221,6 +245,7 @@ aqi-forecast/
   figures/                the plots shown in this README
   results/
     baselines_val.csv     each baseline's MAE, RMSE and category accuracy per city, on validation
+    linear_val.csv        linear regression and two baselines per city, on the same validation days
   requirements.txt
 ```
 
@@ -243,6 +268,7 @@ python3 -m src.split
 python3 -m src.metrics
 python3 -m src.baselines
 python3 -m src.features
+python3 -m src.linear
 python3 -m pytest
 ```
 
@@ -262,6 +288,8 @@ baselines needs no network. It prints the scores of the four baselines and saves
 
 features needs no network. It prints how many days have every feature, each feature's correlation with PM2.5, and the features of one example day.
 
+linear needs no network and takes a few seconds. It prints the scores of both linear models next to persistence and the 7-day mean, the MAE per city, and the weights of the 17-feature model. It saves the scores per city to `results/linear_val.csv`.
+
 `python3 -m pytest` runs the 25 tests in under a second. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
@@ -269,7 +297,7 @@ The key is read from `.env`, which git ignores, so it never reaches GitHub. `fin
 ## Roadmap
 
 - [x] Week 1: choose stations in 11 cities, download daily PM2.5 and weather, clean, explore
-- [ ] Week 2: chronological split, metrics, baselines and features (done), linear regression
+- [ ] Week 2: chronological split, metrics, baselines, features and linear regression (done), the CAMS forecast as a baseline
 - [ ] Week 3: random forest, LightGBM, MLP, error analysis, one run on the test set
 - [ ] Week 4: SQLite storage and the daily update and predict pipeline
 - [ ] Week 5: API, dashboard, Docker, scheduled job, deployment

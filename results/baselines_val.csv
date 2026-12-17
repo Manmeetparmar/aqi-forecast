@@ -1,4 +1,4 @@
-city,baseline,days,mae,rmse,category_acc
+city,model,days,mae,rmse,category_acc
 Ahmedabad,persistence,173,8.502,17.575,0.705
 Ahmedabad,mean_7d,173,12.241,21.152,0.601
 Ahmedabad,last_week,173,15.911,29.852,0.572

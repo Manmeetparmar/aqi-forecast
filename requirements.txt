@@ -4,3 +4,4 @@ pandas
 matplotlib
 ipykernel
 pytest
+scikit-learn
