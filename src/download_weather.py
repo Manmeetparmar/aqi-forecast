@@ -20,7 +20,7 @@ DAILY = {
     "shortwave_radiation_sum",
 }
 
-def fetch_weather(lat,lon,start,end):
+def fetch_weather(lat,lon,start,end,model=None):
     params = {
         "latitude": lat,
         "longitude": lon,
@@ -29,6 +29,8 @@ def fetch_weather(lat,lon,start,end):
         "daily": ",".join(DAILY),
         "timezone": "Asia/Kolkata",
     }
+    if model:
+        params["models"] = model
     response = requests.get(URL, params=params,timeout=120)
     if response.status_code != 200:
         print("Open-Meteo said:",response.text)

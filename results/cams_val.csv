@@ -1,0 +1,49 @@
+city,model,days,mae,rmse,category_acc
+Ahmedabad,persistence,166,8.356,17.731,0.711
+Ahmedabad,linear_no_weather,166,8.501,14.625,0.675
+Ahmedabad,cams,166,14.834,24.29,0.627
+Ahmedabad,cams_scaled,166,22.035,30.221,0.319
+Bathinda,persistence,129,15.869,35.389,0.736
+Bathinda,linear_no_weather,129,15.633,32.167,0.721
+Bathinda,cams,129,37.605,48.325,0.248
+Bathinda,cams_scaled,129,22.538,33.374,0.488
+Bengaluru,persistence,170,5.679,8.193,0.882
+Bengaluru,linear_no_weather,170,6.672,8.804,0.894
+Bengaluru,cams,170,5.91,7.273,0.941
+Bengaluru,cams_scaled,170,5.293,6.679,0.935
+Chennai,persistence,165,8.339,14.411,0.752
+Chennai,linear_no_weather,165,8.456,13.753,0.715
+Chennai,cams,165,12.614,18.568,0.697
+Chennai,cams_scaled,165,8.219,13.872,0.721
+Delhi,persistence,184,18.573,30.827,0.685
+Delhi,linear_no_weather,184,17.316,28.602,0.674
+Delhi,cams,184,39.851,54.79,0.299
+Delhi,cams_scaled,184,42.191,54.762,0.337
+Hyderabad,persistence,166,5.937,8.196,0.669
+Hyderabad,linear_no_weather,166,6.541,9.286,0.717
+Hyderabad,cams,166,16.717,18.226,0.506
+Hyderabad,cams_scaled,166,15.451,17.667,0.464
+Jodhpur,persistence,170,6.961,10.305,0.853
+Jodhpur,linear_no_weather,170,6.878,9.636,0.853
+Jodhpur,cams,170,18.998,25.093,0.518
+Jodhpur,cams_scaled,170,18.029,22.954,0.435
+Kolkata,persistence,161,7.317,11.051,0.764
+Kolkata,linear_no_weather,161,7.045,10.073,0.807
+Kolkata,cams,161,13.743,20.438,0.634
+Kolkata,cams_scaled,161,9.337,13.729,0.758
+Lucknow,persistence,161,10.141,20.773,0.696
+Lucknow,linear_no_weather,161,9.417,17.347,0.689
+Lucknow,cams,161,19.807,32.111,0.484
+Lucknow,cams_scaled,161,25.83,40.826,0.398
+Mumbai,persistence,170,6.789,9.508,0.782
+Mumbai,linear_no_weather,170,7.066,9.761,0.776
+Mumbai,cams,170,7.475,11.045,0.776
+Mumbai,cams_scaled,170,7.854,11.367,0.729
+Patna,persistence,170,9.068,13.538,0.712
+Patna,linear_no_weather,170,8.021,11.359,0.735
+Patna,cams,170,24.336,36.363,0.471
+Patna,cams_scaled,170,29.567,43.033,0.4
+All cities,persistence,1812,9.309,18.184,0.749
+All cities,linear_no_weather,1812,9.169,16.56,0.751
+All cities,cams,1812,19.065,30.253,0.568
+All cities,cams_scaled,1812,18.895,30.297,0.544

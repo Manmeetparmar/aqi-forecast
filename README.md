@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -14,7 +14,7 @@ PM2.5 is the pollutant behind most "Poor" to "Severe" AQI days in Indian cities.
 | --- | --- | --- |
 | [OpenAQ API v3](https://docs.openaq.org) | Readings from CPCB and state pollution control board reference monitors | The target: daily PM2.5 per station |
 | [Open-Meteo](https://open-meteo.com) | Historical and forecast weather | Features: daily temperature, humidity, rain, wind and sunshine per city |
-| [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) | CAMS global air-quality forecast | A baseline to beat (planned) |
+| [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) | CAMS global air-quality forecast | A baseline to beat (done, see [CAMS forecast](#cams-forecast)) |
 
 Only **reference monitors** (`monitor=true`) are used. Low-cost sensors drift and over-read in humid weather, so they are left out.
 
@@ -97,7 +97,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 
 1. **Clean (done):** join each station's old and new sensor, drop days with under 75% hourly coverage, remove impossible values, average to one value per city per day.
 2. **Split by time, never randomly (done, see [the split](#train-validation-and-test-split)):** a random split would let the model see the future of the days it is tested on.
-3. **Baselines first (done, see [Baselines](#baselines)):** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast (planned).
+3. **Baselines first (done, see [Baselines](#baselines)):** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast (done, see [CAMS forecast](#cams-forecast)).
 4. **Features (done, see [Features](#features)):** PM2.5 lags (1, 2, 3, 7 days), 3- and 7-day means, weather, wind direction as sine and cosine, month, weekday and a Diwali flag. A test checks that no feature uses the target day's value or any later day.
 5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest, LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
 6. **Metrics (done, see [Metrics](#metrics)):** MAE, RMSE, and how often the CPCB AQI category is right.
@@ -211,10 +211,33 @@ The average error is the forecast minus the real value, averaged over the days, 
 
 1. **Without weather, linear regression beats persistence, but only just.** The clear gain is RMSE (16.6 against 18.2). MAE is 9.2 against 9.3, and category accuracy is a tie. It wins in 6 of the 11 cities, most in Delhi (17.3 against 18.6) and Patna (8.0 against 9.1), and loses in the other 5, most in Bengaluru (6.7 against 5.7). One formula has to fit all 11 cities. One model per city is tested in Week 3.
 2. **The full model is better on RMSE but worse on MAE.** Linear regression is trained to make squared misses small, and RMSE is the score built on squared misses, so RMSE is what it improves (17.1 against 18.2). But its forecasts also run 4.7 µg/m³ high on average, which costs it on the many ordinary days, and MAE counts every day equally (10.4 against 9.3). Its lowest forecast is -8.0: a straight line doesn't know that PM2.5 can't go below zero.
-3. **Weather made it worse, and wind is one reason.** The model learned that calm days are dirtier: 0.67 µg/m³ more for each km/h less wind. But in Open-Meteo's data all 11 cities are calmer in 2025 than their average over earlier years. Delhi's mean wind speed was between 8.9 and 10.0 km/h every year from 2016 to 2024, then 6.6 in 2025. So on the validation days the model expects dirtier air than there is. A drop that sudden could be a change in how Open-Meteo builds its historical data rather than in the weather itself. That is checked next, by downloading the same days from a single weather model (ERA5) and comparing.
+3. **Weather made it worse, and wind is one reason.** The model learned that calm days are dirtier: 0.67 µg/m³ more for each km/h less wind. But in Open-Meteo's data all 11 cities are calmer in 2025 than their average over earlier years. Delhi's mean wind speed was between 8.9 and 10.0 km/h every year from 2016 to 2024, then 6.6 in 2025. So on the validation days the model expects dirtier air than there is. The drop is in the data, not in the weather. It starts in November 2024, in all 11 cities at once. Open-Meteo's default blends ECMWF's IFS model (from 2017) with the ERA5 reanalysis, and ECMWF changed how IFS computes the wind at 10 m on 12 November 2024. ERA5 alone, one fixed model for every year, gives Delhi between 8.6 and 9.1 km/h every year from 2017 to 2025, and 8.9 in 2025 ([`src/check_wind.py`](src/check_wind.py)). The weather features will be rebuilt from ERA5 before the next models.
 4. **How to read the weights.** Scaled, `lag_1` has by far the largest weight: 34 µg/m³ for each standard deviation it rises. The Diwali flag looks small when scaled (2.2), but unscaled it adds 29 µg/m³ on Diwali and the day after. It is 1 on so few days that one standard deviation is a tiny step. A scaled weight shows how much a feature moves the forecast on ordinary days, not how big its effect is when it happens. `lag_2` gets a negative weight (-7.8) because it moves together with `lag_1` and `mean_3d`. The weights of features that overlap like this can't be read one at a time.
 
 **Tests.** [`tests/test_linear.py`](tests/test_linear.py) checks that the model learns an exact rule from made-up days (PM2.5 = 0.8 × `lag_1` + 2 × `month` + 5) and that undoing the scaling gives back the weights 0.8 and 2. A second test checks that every feature a model uses is one of the 17 that the leak test in `test_features.py` covers, so a model can't be handed the day's own PM2.5 by mistake.
+
+## CAMS forecast
+
+The Copernicus Atmosphere Monitoring Service (CAMS) runs a global air-quality model twice a day and forecasts PM2.5 on a grid of about 45 km. [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) serves it for free and keeps the past values. [`src/download_cams.py`](src/download_cams.py) downloads the hourly values at each city centre. The first hour with a value is 05:00 IST on 4 August 2022, so every validation day is covered. [`src/cams.py`](src/cams.py) averages each day's 24 hours (in IST, like the station data) and scores CAMS on the same 1,812 validation days as the linear models.
+
+A second version, "CAMS × city factor", multiplies CAMS by one number per city: the city's mean PM2.5 divided by the mean of CAMS, on the 3,648 training days that have both. It tests whether CAMS is only steadily too high or too low in each city.
+
+| Forecast | MAE | RMSE | Category accuracy | Average error |
+| --- | ---: | ---: | ---: | ---: |
+| Persistence (today's value) | 9.3 | 18.2 | 74.9% | -0.4 |
+| Linear, without weather (9 features) | **9.2** | **16.6** | **75.1%** | +1.5 |
+| CAMS | 19.1 | 30.3 | 56.8% | -0.3 |
+| CAMS × city factor | 18.9 | 30.3 | 54.4% | +7.0 |
+
+Scores for each city are in [`results/cams_val.csv`](results/cams_val.csv).
+
+1. **CAMS misses by about twice as much as persistence.** That holds in both halves of the validation period: an MAE of 12.1 against 5.6 from July to September, and 26.7 against 13.3 from October to December. It comes close only in Bengaluru (5.9 against 5.7). Linear regression without weather already has half the MAE of CAMS (9.2 against 19.1).
+2. **An average error near zero hides large errors in each city.** CAMS reads too high in the north and east (Bathinda +30 µg/m³ on average, Patna +22, Lucknow +13, Kolkata +10) and too low in the west and south (Ahmedabad, Hyderabad, Chennai and Jodhpur, about -12 each). Over all cities these cancel out.
+3. **One factor per city doesn't fix it.** It helps where CAMS is steadily off: Kolkata drops from 13.7 to 9.3, Chennai from 12.6 to 8.2, and Bengaluru from 5.9 to 5.3, below persistence. But it makes Ahmedabad worse (14.8 to 22.0). Most of Ahmedabad's training days with CAMS are from February to June (121 of 149), and the factor learned there (1.97) doesn't hold from July to December. The error of CAMS changes with the season, not only with the city.
+4. **CAMS doesn't see local events.** On Diwali 2025 Chennai read 118 and CAMS forecast 6. The day after, Lucknow read 242 and CAMS forecast 89. Its day-to-day changes follow the real ones only weakly (correlation 0.34). A 45 km grid square can't see one city's firecrackers.
+5. **If anything, the comparison favours CAMS.** Open-Meteo's docs don't say which CAMS run fills each past hour. If it works like Open-Meteo's other archives, which join up the first hours of each new run, each day's value comes from a run made less than a day earlier, while our forecast is made the evening before. That would be a head start for CAMS, so a true day-ahead CAMS forecast could only do worse.
+
+**Tests.** [`tests/test_cams.py`](tests/test_cams.py) checks that a day counts only when all 24 of its hours have a value, and that the city factor is the ratio of the two means.
 
 ## Project layout
 
@@ -225,18 +248,22 @@ aqi-forecast/
     find_stations.py      finds active reference stations near each city, writes data/stations.csv
     download_days.py      downloads daily PM2.5 for every sensor into data/raw/, one CSV each
     download_weather.py   downloads daily weather for each city into data/raw/weather/
+    download_cams.py      downloads the hourly CAMS PM2.5 forecast for each city into data/raw/cams/
     clean.py              applies the cleaning rules, one value per city per day, joins weather
     split.py              splits the city-days by date into train, validation and test
     metrics.py            MAE, RMSE and AQI category accuracy, used to score every forecast
     baselines.py          four simple forecasts and their scores, the bar every model must beat
     features.py           builds the 17 inputs for each day: PM2.5 lags and means, weather, calendar
     linear.py             linear regression, with and without weather, scored against persistence
+    cams.py               scores the CAMS forecast, as it is and with one factor per city
+    check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
     test_metrics.py       hand-worked checks for metrics.py
     test_baselines.py     checks that baselines use the right days and never the day they forecast
     test_features.py      checks that no feature uses the day being forecast or any later day
     test_linear.py        checks the model learns a known rule and only uses checked features
+    test_cams.py          checks that a CAMS day needs all 24 hours, and the city factor
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather/ with one CSV per city (not in git)
@@ -246,6 +273,7 @@ aqi-forecast/
   results/
     baselines_val.csv     each baseline's MAE, RMSE and category accuracy per city, on validation
     linear_val.csv        linear regression and two baselines per city, on the same validation days
+    cams_val.csv          CAMS, CAMS with a city factor, persistence and linear per city, on the same days
   requirements.txt
 ```
 
@@ -263,12 +291,14 @@ echo "OPENAQ_API_KEY=your-key-here" > .env
 python3 -m src.find_stations
 python3 -m src.download_days
 python3 -m src.download_weather
+python3 -m src.download_cams
 python3 -m src.clean
 python3 -m src.split
 python3 -m src.metrics
 python3 -m src.baselines
 python3 -m src.features
 python3 -m src.linear
+python3 -m src.cams
 python3 -m pytest
 ```
 
@@ -277,6 +307,8 @@ To redo the plots, open explore.ipynb in VS Code (choose the .venv kernel) and r
 download_days makes about 130 calls with a 1.5-second pause (4 to 5 minutes) and skips sensors already saved, so it is safe to re-run.
 
 download_weather needs no key. It waits 60 seconds between cities to stay within Open-Meteo's free limits, so it takes about 11 minutes.
+
+download_cams needs no key. It downloads about 1,600 days of hourly values per city and waits 20 seconds between cities, so it takes about 4 minutes.
 
 clean needs no network and takes a few seconds. It prints how many days each rule removes.
 
@@ -290,6 +322,10 @@ features needs no network. It prints how many days have every feature, each feat
 
 linear needs no network and takes a few seconds. It prints the scores of both linear models next to persistence and the 7-day mean, the MAE per city, and the weights of the 17-feature model. It saves the scores per city to `results/linear_val.csv`.
 
+cams needs no network and takes a few seconds. It prints the scores of CAMS, CAMS with a city factor, persistence and linear regression without weather, then the MAE per city and each city's factor. It saves the scores per city to `results/cams_val.csv`.
+
+`python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
+
 `python3 -m pytest` runs the 27 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
@@ -297,7 +333,7 @@ The key is read from `.env`, which git ignores, so it never reaches GitHub. `fin
 ## Roadmap
 
 - [x] Week 1: choose stations in 11 cities, download daily PM2.5 and weather, clean, explore
-- [ ] Week 2: chronological split, metrics, baselines, features and linear regression (done), the CAMS forecast as a baseline
+- [x] Week 2: chronological split, metrics, baselines, features, linear regression and the CAMS forecast as a baseline
 - [ ] Week 3: random forest, LightGBM, MLP, error analysis, one run on the test set
 - [ ] Week 4: SQLite storage and the daily update and predict pipeline
 - [ ] Week 5: API, dashboard, Docker, scheduled job, deployment
@@ -306,6 +342,8 @@ The key is read from `.env`, which git ignores, so it never reaches GitHub. `fin
 ## Data credits
 
 Air-quality data from [OpenAQ](https://openaq.org), originally collected by the Central Pollution Control Board (CPCB), state pollution control boards and the US Department of State. Check OpenAQ's licence terms for each provider before reusing the data.
+
+Weather and the CAMS air-quality forecast from [Open-Meteo](https://open-meteo.com) (CC BY 4.0). The CAMS data contains modified Copernicus Atmosphere Monitoring Service information.
 
 ## Author
 
