@@ -266,7 +266,7 @@ aqi-forecast/
     test_cams.py          checks that a CAMS day needs all 24 hours, and the city factor
   data/
     stations.csv          the chosen stations and sensors
-    raw/                  one CSV per sensor, plus weather/ with one CSV per city (not in git)
+    raw/                  one CSV per sensor, plus weather/ and cams/ with one CSV per city (not in git)
     processed/            city_days.csv, the table the model uses (not in git)
   explore.ipynb           the notebook behind the findings and plots
   figures/                the plots shown in this README
@@ -326,7 +326,7 @@ cams needs no network and takes a few seconds. It prints the scores of CAMS, CAM
 
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 27 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 29 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
