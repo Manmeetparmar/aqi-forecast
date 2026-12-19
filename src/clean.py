@@ -3,6 +3,7 @@ import os
 import pandas as pd
 
 from src.find_stations import CITIES
+from src.download_weather import FOLDER
 
 DOUBLED_UNTIL = "2024-10-23"
 MIN_READINGS_DOUBLED = 36
@@ -54,7 +55,7 @@ def to_city_days(df):
 def load_weather():
     frames = []
     for city in CITIES:
-        w = pd.read_csv(f"data/raw/weather/{city}.csv")
+        w = pd.read_csv(f"{FOLDER}/{city}.csv")
         w["city"] = city
         frames.append(w)
     return pd.concat(frames, ignore_index=True)

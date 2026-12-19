@@ -9,6 +9,8 @@ from src.find_stations import CITIES
 
 URL = "https://archive-api.open-meteo.com/v1/archive"
 END = (date.today() - timedelta(days=1)).isoformat()
+MODEL = "era5"
+FOLDER = "data/raw/weather_era5"
 
 DAILY = {
     "temperature_2m_mean",
@@ -41,13 +43,13 @@ def fetch_weather(lat,lon,start,end,model=None):
 if __name__ == "__main__" :
     stations = pd.read_csv("data/stations.csv")
     starts = stations.groupby("city")["sensor_first"].min()
-    os.makedirs("data/raw/weather",exist_ok=True)
+    os.makedirs(FOLDER,exist_ok=True)
     for city, (lat,lon) in CITIES.items():
-        path = f"data/raw/weather/{city}.csv"
+        path = f"{FOLDER}/{city}.csv"
         if os.path.exists(path):
             print(f"{city}: already downloded, skipping")
             continue
-        table = fetch_weather(lat,lon,starts[city],END)
+        table = fetch_weather(lat,lon,starts[city],END,model=MODEL)
         table.to_csv(path,index=False)
         missing = table.isna().sum().sum()
         print(f"{city}: {len(table)} days ({table["date"].iloc[0]}) to ({table['date'].iloc[-1]}), {missing} missing values")

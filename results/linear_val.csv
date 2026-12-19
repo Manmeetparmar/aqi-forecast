@@ -1,49 +1,49 @@
 city,model,days,mae,rmse,category_acc
 Ahmedabad,persistence,166,8.356,17.731,0.711
 Ahmedabad,mean_7d,166,11.669,20.356,0.608
-Ahmedabad,linear,166,9.496,14.767,0.566
+Ahmedabad,linear,166,9.116,14.551,0.608
 Ahmedabad,linear_no_weather,166,8.501,14.625,0.675
 Bathinda,persistence,129,15.869,35.389,0.736
 Bathinda,mean_7d,129,15.338,28.452,0.698
-Bathinda,linear,129,18.15,32.684,0.628
+Bathinda,linear,129,17.731,32.623,0.628
 Bathinda,linear_no_weather,129,15.633,32.167,0.721
 Bengaluru,persistence,170,5.679,8.193,0.882
 Bengaluru,mean_7d,170,7.412,10.566,0.835
-Bengaluru,linear,170,8.888,10.832,0.818
+Bengaluru,linear,170,8.569,10.771,0.8
 Bengaluru,linear_no_weather,170,6.672,8.804,0.894
 Chennai,persistence,165,8.339,14.411,0.752
 Chennai,mean_7d,165,9.735,16.336,0.703
-Chennai,linear,165,8.59,13.179,0.715
+Chennai,linear,165,7.976,12.914,0.715
 Chennai,linear_no_weather,165,8.456,13.753,0.715
 Delhi,persistence,184,18.573,30.827,0.685
 Delhi,mean_7d,184,23.415,38.455,0.636
-Delhi,linear,184,17.243,27.964,0.668
+Delhi,linear,184,16.729,27.995,0.717
 Delhi,linear_no_weather,184,17.316,28.602,0.674
 Hyderabad,persistence,166,5.937,8.196,0.669
 Hyderabad,mean_7d,166,7.153,9.804,0.651
-Hyderabad,linear,166,8.409,11.165,0.651
+Hyderabad,linear,166,7.994,10.712,0.663
 Hyderabad,linear_no_weather,166,6.541,9.286,0.717
 Jodhpur,persistence,170,6.961,10.305,0.853
 Jodhpur,mean_7d,170,8.347,12.226,0.753
-Jodhpur,linear,170,9.245,11.936,0.788
+Jodhpur,linear,170,8.171,10.889,0.818
 Jodhpur,linear_no_weather,170,6.878,9.636,0.853
 Kolkata,persistence,161,7.317,11.051,0.764
 Kolkata,mean_7d,161,9.116,13.788,0.758
-Kolkata,linear,161,7.347,10.419,0.82
+Kolkata,linear,161,7.217,10.332,0.795
 Kolkata,linear_no_weather,161,7.045,10.073,0.807
 Lucknow,persistence,161,10.141,20.773,0.696
 Lucknow,mean_7d,161,11.305,18.862,0.646
-Lucknow,linear,161,10.184,17.884,0.745
+Lucknow,linear,161,10.061,17.71,0.758
 Lucknow,linear_no_weather,161,9.417,17.347,0.689
 Mumbai,persistence,170,6.789,9.508,0.782
 Mumbai,mean_7d,170,8.004,11.601,0.729
-Mumbai,linear,170,8.443,11.143,0.718
+Mumbai,linear,170,7.61,10.372,0.741
 Mumbai,linear_no_weather,170,7.066,9.761,0.776
 Patna,persistence,170,9.068,13.538,0.712
 Patna,mean_7d,170,9.726,14.175,0.635
-Patna,linear,170,9.682,13.206,0.712
+Patna,linear,170,9.732,13.191,0.724
 Patna,linear_no_weather,170,8.021,11.359,0.735
 All cities,persistence,1812,9.309,18.184,0.749
 All cities,mean_7d,1812,11.037,19.579,0.695
-All cities,linear,1812,10.425,17.121,0.713
+All cities,linear,1812,9.988,16.918,0.726
 All cities,linear_no_weather,1812,9.169,16.56,0.751

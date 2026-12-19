@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 2 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -13,12 +13,12 @@ PM2.5 is the pollutant behind most "Poor" to "Severe" AQI days in Indian cities.
 | Source | What it gives | Used for |
 | --- | --- | --- |
 | [OpenAQ API v3](https://docs.openaq.org) | Readings from CPCB and state pollution control board reference monitors | The target: daily PM2.5 per station |
-| [Open-Meteo](https://open-meteo.com) | Historical and forecast weather | Features: daily temperature, humidity, rain, wind and sunshine per city |
+| [Open-Meteo](https://open-meteo.com) | Past weather from the ERA5 reanalysis, and weather forecasts | Features: daily temperature, humidity, rain, wind and sunshine per city |
 | [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) | CAMS global air-quality forecast | A baseline to beat (done, see [CAMS forecast](#cams-forecast)) |
 
 Only **reference monitors** (`monitor=true`) are used. Low-cost sensors drift and over-read in humid weather, so they are left out.
 
-Weather is taken at each city centre, with days cut at midnight IST (timezone=Asia/Kolkata) so they line up with OpenAQ's daily averages.
+Weather is taken at each city centre, with days cut at midnight IST (timezone=Asia/Kolkata) so they line up with OpenAQ's daily averages. Past weather comes from ERA5 alone (`models=era5`), ECMWF's reanalysis: one fixed version of a weather model run back over every past year, so all years are worked out the same way. Open-Meteo's default mixes in a forecast model that changed in November 2024 and made the wind look weaker from then on (see [Linear regression](#linear-regression), finding 3). ERA5 arrives about 5 days late, which doesn't matter for training.
 
 ### Cities and stations
 
@@ -99,7 +99,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 2. **Split by time, never randomly (done, see [the split](#train-validation-and-test-split)):** a random split would let the model see the future of the days it is tested on.
 3. **Baselines first (done, see [Baselines](#baselines)):** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast (done, see [CAMS forecast](#cams-forecast)).
 4. **Features (done, see [Features](#features)):** PM2.5 lags (1, 2, 3, 7 days), 3- and 7-day means, weather, wind direction as sine and cosine, month, weekday and a Diwali flag. A test checks that no feature uses the target day's value or any later day.
-5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest, LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
+5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest (done, see [Random forest](#random-forest)), LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
 6. **Metrics (done, see [Metrics](#metrics)):** MAE, RMSE, and how often the CPCB AQI category is right.
 7. **Ship:** a FastAPI service, a dashboard, a daily GitHub Actions job, weekly retraining that only replaces the model if the new one is better, and alerts when live error drifts.
 
@@ -204,15 +204,15 @@ Linear regression can't use a day with a missing feature, so it trains on the 6,
 | --- | ---: | ---: | ---: | ---: |
 | Persistence (today's value) | 9.3 | 18.2 | 74.9% | -0.4 |
 | 7-day mean | 11.0 | 19.6 | 69.5% | -1.5 |
-| Linear, all 17 features | 10.4 | 17.1 | 71.3% | +4.7 |
+| Linear, all 17 features | 10.0 | 16.9 | 72.6% | +3.0 |
 | Linear, without weather (9 features) | **9.2** | **16.6** | **75.1%** | +1.5 |
 
 The average error is the forecast minus the real value, averaged over the days, so above 0 means the forecasts run high. Persistence's RMSE is 18.2 here against 18.0 in the Baselines table because these are 75 fewer days. Scores for each city are in [`results/linear_val.csv`](results/linear_val.csv).
 
 1. **Without weather, linear regression beats persistence, but only just.** The clear gain is RMSE (16.6 against 18.2). MAE is 9.2 against 9.3, and category accuracy is a tie. It wins in 6 of the 11 cities, most in Delhi (17.3 against 18.6) and Patna (8.0 against 9.1), and loses in the other 5, most in Bengaluru (6.7 against 5.7). One formula has to fit all 11 cities. One model per city is tested in Week 3.
-2. **The full model is better on RMSE but worse on MAE.** Linear regression is trained to make squared misses small, and RMSE is the score built on squared misses, so RMSE is what it improves (17.1 against 18.2). But its forecasts also run 4.7 µg/m³ high on average, which costs it on the many ordinary days, and MAE counts every day equally (10.4 against 9.3). Its lowest forecast is -8.0: a straight line doesn't know that PM2.5 can't go below zero.
-3. **Weather made it worse, and wind is one reason.** The model learned that calm days are dirtier: 0.67 µg/m³ more for each km/h less wind. But in Open-Meteo's data all 11 cities are calmer in 2025 than their average over earlier years. Delhi's mean wind speed was between 8.9 and 10.0 km/h every year from 2016 to 2024, then 6.6 in 2025. So on the validation days the model expects dirtier air than there is. The drop is in the data, not in the weather. It starts in November 2024, in all 11 cities at once. Open-Meteo's default blends ECMWF's IFS model (from 2017) with the ERA5 reanalysis, and ECMWF changed how IFS computes the wind at 10 m on 12 November 2024. ERA5 alone, one fixed model for every year, gives Delhi between 8.6 and 9.1 km/h every year from 2017 to 2025, and 8.9 in 2025 ([`src/check_wind.py`](src/check_wind.py)). The weather features will be rebuilt from ERA5 before the next models.
-4. **How to read the weights.** Scaled, `lag_1` has by far the largest weight: 34 µg/m³ for each standard deviation it rises. The Diwali flag looks small when scaled (2.2), but unscaled it adds 29 µg/m³ on Diwali and the day after. It is 1 on so few days that one standard deviation is a tiny step. A scaled weight shows how much a feature moves the forecast on ordinary days, not how big its effect is when it happens. `lag_2` gets a negative weight (-7.8) because it moves together with `lag_1` and `mean_3d`. The weights of features that overlap like this can't be read one at a time.
+2. **The full model is better on RMSE but worse on MAE.** Linear regression is trained to make squared misses small, and RMSE is the score built on squared misses, so RMSE is what it improves (16.9 against 18.2). But its forecasts also run 3.0 µg/m³ high on average, which costs it on the many ordinary days, and MAE counts every day equally (10.0 against 9.3). Its lowest forecast is -3.2: a straight line doesn't know that PM2.5 can't go below zero.
+3. **Weather made it worse, and wind was one reason.** With Open-Meteo's default weather, the full model scored an MAE of 10.4 and ran 4.7 µg/m³ high. It had learned that calm days are dirtier: 0.67 µg/m³ more for each km/h less wind. But in that data all 11 cities are calmer in 2025 than their average over earlier years. Delhi's mean wind speed was between 8.9 and 10.0 km/h every year from 2016 to 2024, then 6.6 in 2025. So on the validation days the model expects dirtier air than there is. The drop is in the data, not in the weather. It starts in November 2024, in all 11 cities at once. Open-Meteo's default blends ECMWF's IFS model (from 2017) with the ERA5 reanalysis, and ECMWF changed how IFS computes the wind at 10 m on 12 November 2024. ERA5 alone, one fixed model for every year, gives Delhi between 8.6 and 9.1 km/h every year from 2017 to 2025, and 8.9 in 2025 ([`src/check_wind.py`](src/check_wind.py)). So the weather is now downloaded from ERA5 alone, and the table above uses it. The weight on mean wind falls to almost nothing (0.01 per km/h), the MAE improves from 10.4 to 10.0, and the average error from +4.7 to +3.0. The model without weather is still better.
+4. **How to read the weights.** Scaled, `lag_1` has by far the largest weight: 34 µg/m³ for each standard deviation it rises. The Diwali flag looks small when scaled (2.2), but unscaled it adds 29 µg/m³ on Diwali and the day after. It is 1 on so few days that one standard deviation is a tiny step. A scaled weight shows how much a feature moves the forecast on ordinary days, not how big its effect is when it happens. `lag_2` gets a negative weight (-7.9) because it moves together with `lag_1` and `mean_3d`. The weights of features that overlap like this can't be read one at a time.
 
 **Tests.** [`tests/test_linear.py`](tests/test_linear.py) checks that the model learns an exact rule from made-up days (PM2.5 = 0.8 × `lag_1` + 2 × `month` + 5) and that undoing the scaling gives back the weights 0.8 and 2. A second test checks that every feature a model uses is one of the 17 that the leak test in `test_features.py` covers, so a model can't be handed the day's own PM2.5 by mistake.
 
@@ -239,6 +239,30 @@ Scores for each city are in [`results/cams_val.csv`](results/cams_val.csv).
 
 **Tests.** [`tests/test_cams.py`](tests/test_cams.py) checks that a day counts only when all 24 of its hours have a value, and that the city factor is the ratio of the two means.
 
+## Random forest
+
+[`src/forest.py`](src/forest.py) fits a random forest: 300 decision trees whose forecasts are averaged. Each tree learns from a random resample of the training days, and at each split it may look at only a random third of the features, so the trees come out different and their mistakes partly cancel. Every final box of a tree holds at least 5 training days. These are the usual starting values for a regression forest, not tuned. A tree asks questions like "is `lag_1` above 85?", so it can learn jumps and seasonal patterns that one straight line can't, and it needs no scaling. Both versions are scored on the same 1,812 validation days as the linear models, with the ERA5 weather.
+
+| Forecast | MAE | RMSE | Category accuracy | Average error |
+| --- | ---: | ---: | ---: | ---: |
+| Persistence (today's value) | 9.3 | 18.2 | 74.9% | -0.4 |
+| Linear, all 17 features | 10.0 | 16.9 | 72.6% | +3.0 |
+| Linear, without weather (9 features) | 9.2 | 16.6 | 75.1% | +1.5 |
+| Random forest, all 17 features | **9.1** | **16.5** | **75.3%** | +1.7 |
+| Random forest, without weather (9 features) | 9.4 | 17.3 | 75.1% | +0.9 |
+
+Scores for each city are in [`results/forest_val.csv`](results/forest_val.csv).
+
+1. **The forest ties the best linear model. It doesn't beat it.** Its MAE is 9.15 against 9.17, and its RMSE 16.5 against 16.6. Refitting it with `random_state` set to 1, 2 or 3 moves its MAE by up to 0.02, as much as the gap itself, so the gap is luck, not a win. Both are only a little better than persistence. By city, the forest gains most in Bathinda (14.3 against 15.9 for persistence) and loses most in Delhi (17.9 against 16.7 for linear regression with weather).
+2. **Weather helps the forest, unlike the linear model.** The forest scores 9.4 without weather and 9.1 with it. Linear regression goes the other way: 9.2 without and 10.0 with. A straight line gives each feature one weight for every day. A tree can let a feature count only in some situations, for example heavy rain only when PM2.5 is already high.
+
+![What the random forest relies on](figures/05_forest_importance.png)
+
+3. **It relies on recent PM2.5, and on the weather as a group.** Shuffling one feature's values across the validation days and measuring how much the MAE rises shows what the forest needs: `lag_1` (+9.0 µg/m³), `mean_3d` (+2.8) and `mean_7d` (+1.0). Each weather feature on its own adds under 0.05, and shuffling temperature even makes the forest slightly better (-0.10). Yet shuffling all 8 weather features together adds 1.2. They overlap: humidity, rain, sunshine and temperature all follow the monsoon, so when one is scrambled the others still carry most of the same information. Shuffling one feature at a time underrates a group of related features, so a feature can't be dropped just because its own score is near zero.
+4. **It ignores the Diwali flag.** Its built-in importance is 0.000. Only 38 of the 6,502 training days are flagged. Once the trees have split the days by their PM2.5, each box probably holds too few flagged days for a leaf of 5, so the trees never split them off. Linear regression adds 29 µg/m³ on those days. Whether smaller leaves let the forest use the flag is a question for tuning.
+
+**Tests.** [`tests/test_forest.py`](tests/test_forest.py) checks that the forest learns a sudden jump (PM2.5 of 20 when `lag_1` is below 50, and 80 above it) that a straight line can't, and that training twice on the same days gives the same forecasts, so every score here can be reproduced.
+
 ## Project layout
 
 ```text
@@ -247,7 +271,7 @@ aqi-forecast/
     openaq_client.py      one get() helper: base URL, API key header, timeout, error check
     find_stations.py      finds active reference stations near each city, writes data/stations.csv
     download_days.py      downloads daily PM2.5 for every sensor into data/raw/, one CSV each
-    download_weather.py   downloads daily weather for each city into data/raw/weather/
+    download_weather.py   downloads daily ERA5 weather for each city into data/raw/weather_era5/
     download_cams.py      downloads the hourly CAMS PM2.5 forecast for each city into data/raw/cams/
     clean.py              applies the cleaning rules, one value per city per day, joins weather
     split.py              splits the city-days by date into train, validation and test
@@ -256,6 +280,7 @@ aqi-forecast/
     features.py           builds the 17 inputs for each day: PM2.5 lags and means, weather, calendar
     linear.py             linear regression, with and without weather, scored against persistence
     cams.py               scores the CAMS forecast, as it is and with one factor per city
+    forest.py             random forest, with and without weather, and which features it relies on
     check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
@@ -264,9 +289,10 @@ aqi-forecast/
     test_features.py      checks that no feature uses the day being forecast or any later day
     test_linear.py        checks the model learns a known rule and only uses checked features
     test_cams.py          checks that a CAMS day needs all 24 hours, and the city factor
+    test_forest.py        checks the forest learns a jump a line can't, and gives the same result every run
   data/
     stations.csv          the chosen stations and sensors
-    raw/                  one CSV per sensor, plus weather/ and cams/ with one CSV per city (not in git)
+    raw/                  one CSV per sensor, plus weather_era5/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
     processed/            city_days.csv, the table the model uses (not in git)
   explore.ipynb           the notebook behind the findings and plots
   figures/                the plots shown in this README
@@ -274,6 +300,7 @@ aqi-forecast/
     baselines_val.csv     each baseline's MAE, RMSE and category accuracy per city, on validation
     linear_val.csv        linear regression and two baselines per city, on the same validation days
     cams_val.csv          CAMS, CAMS with a city factor, persistence and linear per city, on the same days
+    forest_val.csv        both random forests, both linear models and persistence per city, on the same days
   requirements.txt
 ```
 
@@ -299,6 +326,7 @@ python3 -m src.baselines
 python3 -m src.features
 python3 -m src.linear
 python3 -m src.cams
+python3 -m src.forest
 python3 -m pytest
 ```
 
@@ -324,9 +352,11 @@ linear needs no network and takes a few seconds. It prints the scores of both li
 
 cams needs no network and takes a few seconds. It prints the scores of CAMS, CAMS with a city factor, persistence and linear regression without weather, then the MAE per city and each city's factor. It saves the scores per city to `results/cams_val.csv`.
 
+forest needs no network and takes about 20 seconds. It prints the scores of both random forests next to persistence and both linear models, the MAE per city, how much each feature matters, and what shuffling all the weather together does. It saves the scores per city to `results/forest_val.csv` and the plot to `figures/05_forest_importance.png`.
+
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 29 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 31 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
