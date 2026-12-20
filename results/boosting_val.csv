@@ -1,0 +1,73 @@
+city,model,days,mae,rmse,category_acc
+Ahmedabad,persistence,166,8.356,17.731,0.711
+Ahmedabad,linear_no_weather,166,8.501,14.625,0.675
+Ahmedabad,forest,166,8.924,16.25,0.663
+Ahmedabad,boosting,166,8.63,15.689,0.675
+Ahmedabad,boosting_gaps,166,8.232,13.95,0.693
+Ahmedabad,boosting_l1,166,7.752,13.167,0.681
+Bathinda,persistence,129,15.869,35.389,0.736
+Bathinda,linear_no_weather,129,15.633,32.167,0.721
+Bathinda,forest,129,14.309,28.881,0.729
+Bathinda,boosting,129,15.778,31.209,0.705
+Bathinda,boosting_gaps,129,14.825,30.844,0.729
+Bathinda,boosting_l1,129,13.687,28.854,0.752
+Bengaluru,persistence,170,5.679,8.193,0.882
+Bengaluru,linear_no_weather,170,6.672,8.804,0.894
+Bengaluru,forest,170,5.743,7.731,0.871
+Bengaluru,boosting,170,5.965,7.928,0.876
+Bengaluru,boosting_gaps,170,5.513,7.824,0.882
+Bengaluru,boosting_l1,170,5.441,7.58,0.9
+Chennai,persistence,165,8.339,14.411,0.752
+Chennai,linear_no_weather,165,8.456,13.753,0.715
+Chennai,forest,165,7.515,12.115,0.758
+Chennai,boosting,165,7.48,11.722,0.758
+Chennai,boosting_gaps,165,7.71,12.723,0.733
+Chennai,boosting_l1,165,7.476,12.362,0.758
+Delhi,persistence,184,18.573,30.827,0.685
+Delhi,linear_no_weather,184,17.316,28.602,0.674
+Delhi,forest,184,17.888,29.723,0.712
+Delhi,boosting,184,18.654,32.036,0.679
+Delhi,boosting_gaps,184,18.272,30.581,0.723
+Delhi,boosting_l1,184,16.311,26.53,0.707
+Hyderabad,persistence,166,5.937,8.196,0.669
+Hyderabad,linear_no_weather,166,6.541,9.286,0.717
+Hyderabad,forest,166,6.485,8.331,0.693
+Hyderabad,boosting,166,6.42,8.742,0.669
+Hyderabad,boosting_gaps,166,6.401,8.62,0.657
+Hyderabad,boosting_l1,166,6.832,8.864,0.633
+Jodhpur,persistence,170,6.961,10.305,0.853
+Jodhpur,linear_no_weather,170,6.878,9.636,0.853
+Jodhpur,forest,170,6.999,10.002,0.841
+Jodhpur,boosting,170,7.397,10.222,0.824
+Jodhpur,boosting_gaps,170,7.588,10.737,0.824
+Jodhpur,boosting_l1,170,7.172,9.929,0.812
+Kolkata,persistence,161,7.317,11.051,0.764
+Kolkata,linear_no_weather,161,7.045,10.073,0.807
+Kolkata,forest,161,7.949,11.938,0.776
+Kolkata,boosting,161,7.956,12.251,0.82
+Kolkata,boosting_gaps,161,7.729,11.449,0.795
+Kolkata,boosting_l1,161,7.344,10.483,0.801
+Lucknow,persistence,161,10.141,20.773,0.696
+Lucknow,linear_no_weather,161,9.417,17.347,0.689
+Lucknow,forest,161,10.148,18.281,0.72
+Lucknow,boosting,161,11.184,20.064,0.665
+Lucknow,boosting_gaps,161,11.528,20.815,0.646
+Lucknow,boosting_l1,161,9.782,16.47,0.708
+Mumbai,persistence,170,6.789,9.508,0.782
+Mumbai,linear_no_weather,170,7.066,9.761,0.776
+Mumbai,forest,170,6.392,8.884,0.776
+Mumbai,boosting,170,6.229,9.035,0.788
+Mumbai,boosting_gaps,170,6.342,8.766,0.759
+Mumbai,boosting_l1,170,6.031,8.343,0.794
+Patna,persistence,170,9.068,13.538,0.712
+Patna,linear_no_weather,170,8.021,11.359,0.735
+Patna,forest,170,8.684,12.768,0.735
+Patna,boosting,170,8.614,12.04,0.724
+Patna,boosting_gaps,170,8.849,12.833,0.724
+Patna,boosting_l1,170,8.681,12.187,0.712
+All cities,persistence,1812,9.309,18.184,0.749
+All cities,linear_no_weather,1812,9.169,16.56,0.751
+All cities,forest,1812,9.149,16.525,0.753
+All cities,boosting,1812,9.424,17.369,0.744
+All cities,boosting_gaps,1812,9.319,17.071,0.743
+All cities,boosting_l1,1812,8.733,15.385,0.751

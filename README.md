@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -99,7 +99,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 2. **Split by time, never randomly (done, see [the split](#train-validation-and-test-split)):** a random split would let the model see the future of the days it is tested on.
 3. **Baselines first (done, see [Baselines](#baselines)):** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast (done, see [CAMS forecast](#cams-forecast)).
 4. **Features (done, see [Features](#features)):** PM2.5 lags (1, 2, 3, 7 days), 3- and 7-day means, weather, wind direction as sine and cosine, month, weekday and a Diwali flag. A test checks that no feature uses the target day's value or any later day.
-5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest (done, see [Random forest](#random-forest)), LightGBM and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
+5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest (done, see [Random forest](#random-forest)), LightGBM (done, see [LightGBM](#lightgbm)) and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
 6. **Metrics (done, see [Metrics](#metrics)):** MAE, RMSE, and how often the CPCB AQI category is right.
 7. **Ship:** a FastAPI service, a dashboard, a daily GitHub Actions job, weekly retraining that only replaces the model if the new one is better, and alerts when live error drifts.
 
@@ -241,7 +241,7 @@ Scores for each city are in [`results/cams_val.csv`](results/cams_val.csv).
 
 ## Random forest
 
-[`src/forest.py`](src/forest.py) fits a random forest: 300 decision trees whose forecasts are averaged. Each tree learns from a random resample of the training days, and at each split it may look at only a random third of the features, so the trees come out different and their mistakes partly cancel. Every final box of a tree holds at least 5 training days. These are the usual starting values for a regression forest, not tuned. A tree asks questions like "is `lag_1` above 85?", so it can learn jumps and seasonal patterns that one straight line can't, and it needs no scaling. Both versions are scored on the same 1,812 validation days as the linear models, with the ERA5 weather.
+[`src/forest.py`](src/forest.py) fits a random forest: 300 decision trees whose forecasts are averaged. Each tree learns from a random resample of the training days, and at each split it may look at only a random third of the features, so the trees come out different and their mistakes partly cancel. Every final box of a tree holds at least 5 training days. These are the usual starting values for a regression forest, not tuned yet (Day 15). A tree asks questions like "is `lag_1` above 85?", so it can learn jumps and seasonal patterns that one straight line can't, and it needs no scaling. Both versions are scored on the same 1,812 validation days as the linear models, with the ERA5 weather.
 
 | Forecast | MAE | RMSE | Category accuracy | Average error |
 | --- | ---: | ---: | ---: | ---: |
@@ -263,6 +263,35 @@ Scores for each city are in [`results/forest_val.csv`](results/forest_val.csv).
 
 **Tests.** [`tests/test_forest.py`](tests/test_forest.py) checks that the forest learns a sudden jump (PM2.5 of 20 when `lag_1` is below 50, and 80 above it) that a straight line can't, and that training twice on the same days gives the same forecasts, so every score here can be reproduced.
 
+## LightGBM
+
+[`src/boosting.py`](src/boosting.py) fits LightGBM, a boosted tree model. A random forest grows its trees separately and averages them. Boosting grows them one after another: each new tree learns the error that the trees before it still make, and a tenth of its answer is added on (the learning rate). The forecast is the sum of 100 trees, with LightGBM's default settings (31 leaves per tree, at least 20 days per leaf), not tuned. The three versions below change one thing at a time, and all are scored on the same 1,812 validation days as the models above.
+
+| Forecast | Trained on | Loss | MAE | RMSE | Category accuracy | Average error |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Persistence (today's value) | | | 9.3 | 18.2 | 74.9% | -0.4 |
+| Linear, without weather (9 features) | 6,502 complete days | squared | 9.2 | 16.6 | 75.1% | +1.5 |
+| Random forest, all 17 features | 6,502 complete days | squared | 9.1 | 16.5 | **75.3%** | +1.7 |
+| LightGBM | 6,502 complete days | squared | 9.4 | 17.4 | 74.4% | +1.8 |
+| LightGBM | all 11,112 days | squared | 9.3 | 17.1 | 74.3% | +2.1 |
+| LightGBM | all 11,112 days | absolute | **8.7** | **15.4** | 75.1% | +1.1 |
+
+Scores for each city are in [`results/boosting_val.csv`](results/boosting_val.csv).
+
+1. **With its default settings, LightGBM is the weakest tree model here.** Its MAE is 9.42, against 9.15 for the forest and 9.31 for persistence.
+2. **It can learn from days with gaps, and that helps a little.** 4,610 training days have a gap in their PM2.5 history (one of the days before them is missing, most often from the old sensors' scattered gaps), so the other models leave them out. LightGBM accepts blank values: at each split it learns which side a blank should go. Training on all 11,112 days lowers its MAE from 9.42 to 9.32. Validation still uses only the 1,812 complete days, so every row is scored on the same days.
+3. **Training on absolute error is the big gain. It makes LightGBM the first model clearly ahead of persistence.** With squared error, the default, a model aims at the average of similar past days. With absolute error it aims at their median. We score with MAE, and the median is the single guess with the lowest MAE. PM2.5 has a long tail of very bad days that pulls the average above the median, so a model that aims at the average runs high on ordinary days. With absolute error the average error falls from +2.1 to +1.1, and the MAE from 9.32 to 8.73: 0.58 µg/m³ (6%) better than persistence, far more than the 0.02 that a random seed moved the forest. RMSE improves too, 15.4 against 18.2. It wins in 8 of the 11 cities, most in Delhi (16.3 against 18.6) and Bathinda (13.7 against 15.9), and loses in Hyderabad (6.8 against 5.9), Jodhpur (7.2 against 7.0) and, by 0.03, Kolkata. The loss was chosen to match the metric, not picked from a list by its validation score. Day 15 still checks it on earlier years with time-series cross-validation.
+4. **More trees keep fitting the training days, but not new days.** The script fits 500 trees with absolute error and scores the forecast made by the first 30, 50, 100, 200 and all 500:
+
+   | Trees | 30 | 50 | 100 | 200 | 500 |
+   | --- | ---: | ---: | ---: | ---: | ---: |
+   | MAE on training days | 13.64 | 12.69 | 11.86 | 10.58 | 9.32 |
+   | MAE on validation days | 8.70 | 8.68 | 8.73 | 8.76 | 8.86 |
+
+   Every extra tree lowers the training MAE, but from about 50 trees the validation MAE creeps up: the later trees learn quirks of the training days that don't repeat. Adding trees to a random forest doesn't do this, because its trees are averaged, not added up. So for LightGBM the number of trees has to be chosen, which Day 15 does on the training years only. (Training MAE is higher than validation MAE at every point only because the training years hold more smoggy winters: average PM2.5 60 against 44.) These numbers come from a Mac. On Linux the first 100 trees give exactly the same forecasts, but past that the numbers differ a little (500 trees: 9.25 and 8.83), because tiny rounding differences between computers make later trees pick slightly different splits.
+
+**Tests.** [`tests/test_boosting.py`](tests/test_boosting.py) checks that LightGBM still learns the 20-to-80 jump when every 10th day has no `lag_1`, and still gives a forecast for a day with no `lag_1`. It also checks that, on 80 days of 10 and 20 days of 100, squared error forecasts their mean (28) and absolute error their median (10).
+
 ## Project layout
 
 ```text
@@ -281,6 +310,7 @@ aqi-forecast/
     linear.py             linear regression, with and without weather, scored against persistence
     cams.py               scores the CAMS forecast, as it is and with one factor per city
     forest.py             random forest, with and without weather, and which features it relies on
+    boosting.py           LightGBM: on complete days, on all days, and with absolute error
     check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
@@ -290,6 +320,7 @@ aqi-forecast/
     test_linear.py        checks the model learns a known rule and only uses checked features
     test_cams.py          checks that a CAMS day needs all 24 hours, and the city factor
     test_forest.py        checks the forest learns a jump a line can't, and gives the same result every run
+    test_boosting.py      checks LightGBM learns with blank values, and that absolute error aims at the median
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather_era5/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
@@ -301,12 +332,13 @@ aqi-forecast/
     linear_val.csv        linear regression and two baselines per city, on the same validation days
     cams_val.csv          CAMS, CAMS with a city factor, persistence and linear per city, on the same days
     forest_val.csv        both random forests, both linear models and persistence per city, on the same days
+    boosting_val.csv      the three LightGBM versions, the forest, linear and persistence per city, on the same days
   requirements.txt
 ```
 
 ## Run it
 
-Needs Python 3 and a free OpenAQ API key from [explore.openaq.org](https://explore.openaq.org).
+Needs Python 3 and a free OpenAQ API key from [explore.openaq.org](https://explore.openaq.org). On macOS, LightGBM also needs OpenMP: `brew install libomp`.
 
 ```bash
 git clone https://github.com/Manmeetparmar/aqi-forecast.git
@@ -327,6 +359,7 @@ python3 -m src.features
 python3 -m src.linear
 python3 -m src.cams
 python3 -m src.forest
+python3 -m src.boosting
 python3 -m pytest
 ```
 
@@ -354,9 +387,11 @@ cams needs no network and takes a few seconds. It prints the scores of CAMS, CAM
 
 forest needs no network and takes about 20 seconds. It prints the scores of both random forests next to persistence and both linear models, the MAE per city, how much each feature matters, and what shuffling all the weather together does. It saves the scores per city to `results/forest_val.csv` and the plot to `figures/05_forest_importance.png`.
 
+boosting needs no network and takes about 10 seconds. It prints the scores of the three LightGBM versions next to persistence, linear regression without weather and the random forest, with each one's highest forecast, then the MAE per city and how the MAE changes as trees are added. It saves the scores per city to `results/boosting_val.csv`.
+
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 31 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 33 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
