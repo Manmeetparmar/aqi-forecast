@@ -10,8 +10,8 @@ from src.linear import NO_WEATHER, fit_linear
 from src.metrics import mae
 from src.split import split, VAL_START, load_days
 
-def fit_boosting(rows, columns, loss="l2", trees=100):
-    model = LGBMRegressor(objective=loss, n_estimators=trees, random_state=0, verbose=-1)
+def fit_boosting(rows, columns, loss="l2", trees=100, leaves=31, rate=0.1, min_leaf=20):
+    model = LGBMRegressor(objective=loss, n_estimators=trees, num_leaves=leaves, learning_rate=rate, min_child_samples=min_leaf, random_state=0, verbose=-1)
     model.fit(rows[columns], rows["pm25"])
     return model
 

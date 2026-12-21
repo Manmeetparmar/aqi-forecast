@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -99,7 +99,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 2. **Split by time, never randomly (done, see [the split](#train-validation-and-test-split)):** a random split would let the model see the future of the days it is tested on.
 3. **Baselines first (done, see [Baselines](#baselines)):** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast (done, see [CAMS forecast](#cams-forecast)).
 4. **Features (done, see [Features](#features)):** PM2.5 lags (1, 2, 3, 7 days), 3- and 7-day means, weather, wind direction as sine and cosine, month, weekday and a Diwali flag. A test checks that no feature uses the target day's value or any later day.
-5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest (done, see [Random forest](#random-forest)), LightGBM (done, see [LightGBM](#lightgbm)) and an MLP, tuned with time-series cross-validation. MLP results are reported as mean and spread over several seeds.
+5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest (done, see [Random forest](#random-forest)), LightGBM (done, see [LightGBM](#lightgbm)) and an MLP, tuned with time-series cross-validation (done for the forest and LightGBM, see [Tuning](#tuning)). MLP results are reported as mean and spread over several seeds.
 6. **Metrics (done, see [Metrics](#metrics)):** MAE, RMSE, and how often the CPCB AQI category is right.
 7. **Ship:** a FastAPI service, a dashboard, a daily GitHub Actions job, weekly retraining that only replaces the model if the new one is better, and alerts when live error drifts.
 
@@ -241,7 +241,7 @@ Scores for each city are in [`results/cams_val.csv`](results/cams_val.csv).
 
 ## Random forest
 
-[`src/forest.py`](src/forest.py) fits a random forest: 300 decision trees whose forecasts are averaged. Each tree learns from a random resample of the training days, and at each split it may look at only a random third of the features, so the trees come out different and their mistakes partly cancel. Every final box of a tree holds at least 5 training days. These are the usual starting values for a regression forest, not tuned yet (Day 15). A tree asks questions like "is `lag_1` above 85?", so it can learn jumps and seasonal patterns that one straight line can't, and it needs no scaling. Both versions are scored on the same 1,812 validation days as the linear models, with the ERA5 weather.
+[`src/forest.py`](src/forest.py) fits a random forest: 300 decision trees whose forecasts are averaged. Each tree learns from a random resample of the training days, and at each split it may look at only a random third of the features, so the trees come out different and their mistakes partly cancel. Every final box of a tree holds at least 5 training days. These are the usual starting values for a regression forest. [Tuning](#tuning) checks them on earlier years: 300 trees is enough, and other leaf sizes and feature shares do no better on validation. A tree asks questions like "is `lag_1` above 85?", so it can learn jumps and seasonal patterns that one straight line can't, and it needs no scaling. Both versions are scored on the same 1,812 validation days as the linear models, with the ERA5 weather.
 
 | Forecast | MAE | RMSE | Category accuracy | Average error |
 | --- | ---: | ---: | ---: | ---: |
@@ -259,13 +259,13 @@ Scores for each city are in [`results/forest_val.csv`](results/forest_val.csv).
 ![What the random forest relies on](figures/05_forest_importance.png)
 
 3. **It relies on recent PM2.5, and on the weather as a group.** Shuffling one feature's values across the validation days and measuring how much the MAE rises shows what the forest needs: `lag_1` (+9.0 µg/m³), `mean_3d` (+2.8) and `mean_7d` (+1.0). Each weather feature on its own adds under 0.05, and shuffling temperature even makes the forest slightly better (-0.10). Yet shuffling all 8 weather features together adds 1.2. They overlap: humidity, rain, sunshine and temperature all follow the monsoon, so when one is scrambled the others still carry most of the same information. Shuffling one feature at a time underrates a group of related features, so a feature can't be dropped just because its own score is near zero.
-4. **It ignores the Diwali flag.** Its built-in importance is 0.000. Only 38 of the 6,502 training days are flagged. Once the trees have split the days by their PM2.5, each box probably holds too few flagged days for a leaf of 5, so the trees never split them off. Linear regression adds 29 µg/m³ on those days. Whether smaller leaves let the forest use the flag is a question for tuning.
+4. **It ignores the Diwali flag.** Its built-in importance is 0.000. Only 38 of the 6,502 training days are flagged. Once the trees have split the days by their PM2.5, each box probably holds too few flagged days for a leaf of 5, so the trees never split them off. Linear regression adds 29 µg/m³ on those days. Smaller leaves don't fix it: in [Tuning](#tuning), leaves of 1 or 2 days score worse on earlier years than leaves of 5.
 
 **Tests.** [`tests/test_forest.py`](tests/test_forest.py) checks that the forest learns a sudden jump (PM2.5 of 20 when `lag_1` is below 50, and 80 above it) that a straight line can't, and that training twice on the same days gives the same forecasts, so every score here can be reproduced.
 
 ## LightGBM
 
-[`src/boosting.py`](src/boosting.py) fits LightGBM, a boosted tree model. A random forest grows its trees separately and averages them. Boosting grows them one after another: each new tree learns the error that the trees before it still make, and a tenth of its answer is added on (the learning rate). The forecast is the sum of 100 trees, with LightGBM's default settings (31 leaves per tree, at least 20 days per leaf), not tuned. The three versions below change one thing at a time, and all are scored on the same 1,812 validation days as the models above.
+[`src/boosting.py`](src/boosting.py) fits LightGBM, a boosted tree model. A random forest grows its trees separately and averages them. Boosting grows them one after another: each new tree learns the error that the trees before it still make, and a tenth of its answer is added on (the learning rate). The forecast is the sum of 100 trees, with LightGBM's default settings (31 leaves per tree, at least 20 days per leaf). [Tuning](#tuning) tries 144 other settings. The three versions below change one thing at a time, and all are scored on the same 1,812 validation days as the models above.
 
 | Forecast | Trained on | Loss | MAE | RMSE | Category accuracy | Average error |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
@@ -280,7 +280,7 @@ Scores for each city are in [`results/boosting_val.csv`](results/boosting_val.cs
 
 1. **With its default settings, LightGBM is the weakest tree model here.** Its MAE is 9.42, against 9.15 for the forest and 9.31 for persistence.
 2. **It can learn from days with gaps, and that helps a little.** 4,610 training days have a gap in their PM2.5 history (one of the days before them is missing, most often from the old sensors' scattered gaps), so the other models leave them out. LightGBM accepts blank values: at each split it learns which side a blank should go. Training on all 11,112 days lowers its MAE from 9.42 to 9.32. Validation still uses only the 1,812 complete days, so every row is scored on the same days.
-3. **Training on absolute error is the big gain. It makes LightGBM the first model clearly ahead of persistence.** With squared error, the default, a model aims at the average of similar past days. With absolute error it aims at their median. We score with MAE, and the median is the single guess with the lowest MAE. PM2.5 has a long tail of very bad days that pulls the average above the median, so a model that aims at the average runs high on ordinary days. With absolute error the average error falls from +2.1 to +1.1, and the MAE from 9.32 to 8.73: 0.58 µg/m³ (6%) better than persistence, far more than the 0.02 that a random seed moved the forest. RMSE improves too, 15.4 against 18.2. It wins in 8 of the 11 cities, most in Delhi (16.3 against 18.6) and Bathinda (13.7 against 15.9), and loses in Hyderabad (6.8 against 5.9), Jodhpur (7.2 against 7.0) and, by 0.03, Kolkata. The loss was chosen to match the metric, not picked from a list by its validation score. Day 15 still checks it on earlier years with time-series cross-validation.
+3. **Training on absolute error is the big gain. It makes LightGBM the first model clearly ahead of persistence.** With squared error, the default, a model aims at the average of similar past days. With absolute error it aims at their median. We score with MAE, and the median is the single guess with the lowest MAE. PM2.5 has a long tail of very bad days that pulls the average above the median, so a model that aims at the average runs high on ordinary days. With absolute error the average error falls from +2.1 to +1.1, and the MAE from 9.32 to 8.73: 0.58 µg/m³ (6%) better than persistence, far more than the 0.02 that a random seed moved the forest. RMSE improves too, 15.4 against 18.2. It wins in 8 of the 11 cities, most in Delhi (16.3 against 18.6) and Bathinda (13.7 against 15.9), and loses in Hyderabad (6.8 against 5.9), Jodhpur (7.2 against 7.0) and, by 0.03, Kolkata. The loss was chosen to match the metric, not picked from a list by its validation score. Cross-validation on earlier years agrees: absolute error wins in all three blocks (see [Tuning](#tuning)).
 4. **More trees keep fitting the training days, but not new days.** The script fits 500 trees with absolute error and scores the forecast made by the first 30, 50, 100, 200 and all 500:
 
    | Trees | 30 | 50 | 100 | 200 | 500 |
@@ -288,9 +288,63 @@ Scores for each city are in [`results/boosting_val.csv`](results/boosting_val.cs
    | MAE on training days | 13.64 | 12.69 | 11.86 | 10.58 | 9.32 |
    | MAE on validation days | 8.70 | 8.68 | 8.73 | 8.76 | 8.86 |
 
-   Every extra tree lowers the training MAE, but from about 50 trees the validation MAE creeps up: the later trees learn quirks of the training days that don't repeat. Adding trees to a random forest doesn't do this, because its trees are averaged, not added up. So for LightGBM the number of trees has to be chosen, which Day 15 does on the training years only. (Training MAE is higher than validation MAE at every point only because the training years hold more smoggy winters: average PM2.5 60 against 44.) These numbers come from a Mac. On Linux the first 100 trees give exactly the same forecasts, but past that the numbers differ a little (500 trees: 9.25 and 8.83), because tiny rounding differences between computers make later trees pick slightly different splits.
+   Every extra tree lowers the training MAE, but from about 50 trees the validation MAE creeps up: the later trees learn quirks of the training days that don't repeat. Adding trees to a random forest doesn't do this, because its trees are averaged, not added up. So for LightGBM the number of trees has to be chosen, which [Tuning](#tuning) does on the training years only. (Training MAE is higher than validation MAE at every point only because the training years hold more smoggy winters: average PM2.5 60 against 44.) These numbers come from a Mac. On Linux the first 100 trees give exactly the same forecasts, but past that the numbers differ a little (500 trees: 9.25 and 8.83), because tiny rounding differences between computers make later trees pick slightly different splits.
 
 **Tests.** [`tests/test_boosting.py`](tests/test_boosting.py) checks that LightGBM still learns the 20-to-80 jump when every 10th day has no `lag_1`, and still gives a forecast for a day with no `lag_1`. It also checks that, on 80 days of 10 and 20 days of 100, squared error forecasts their mean (28) and absolute error their median (10).
+
+## Tuning
+
+[`src/tune.py`](src/tune.py) chooses the settings of the random forest and LightGBM without looking at the validation days. It uses **time-series cross-validation** on the training years: three blocks, each forecast by models trained only on the days before it. A setting's score is its MAE averaged over the three blocks.
+
+| Block | Trains on | Forecasts | Complete days forecast | Persistence MAE |
+| --- | --- | --- | ---: | ---: |
+| 1 | Mar 2016 to Jun 2021 (5,242 days) | Jul 2021 to Jun 2022 | 1,132 | 14.85 |
+| 2 | Mar 2016 to Jun 2022 (7,176 days) | Jul 2022 to Jun 2024 | 1,485 | 13.72 |
+| 3 | Mar 2016 to Jun 2024 (9,129 days) | Jul 2024 to Jun 2025 | 1,641 | 11.83 |
+
+Each block covers about 2,000 days, like validation. The middle one is two years long because during the 2022 to 2025 gap only the US diplomatic monitors in Delhi, Mumbai and Chennai report. The blocks are cut at calendar dates, not by row count as scikit-learn's `TimeSeriesSplit` does, so all 11 cities' values for one date always fall on the same side, for the same reason the main split uses one date for all cities. Only complete days are scored, as on validation, so both models are scored on the same days. The training-day counts are for LightGBM, which learns from days with gaps; the forest uses the complete ones. Every setting tried is one line in [`results/runs.csv`](results/runs.csv), with its MAE on each block and their mean.
+
+1. **300 trees is enough for the forest.** With Day 13's other settings:
+
+   | Trees | 50 | 100 | 200 | 300 | 500 |
+   | --- | ---: | ---: | ---: | ---: | ---: |
+   | Cross-validated MAE | 12.74 | 12.69 | 12.63 | 12.62 | 12.61 |
+
+   From 300 to 500 trees the MAE moves by 0.01, less than a different random seed moves the forest (0.02). Adding trees to a forest never makes it worse, only slower, so 300 stays.
+
+2. **The forest's other settings gain little.** Cross-validated MAE with 300 trees:
+
+   | At least this many days per leaf | A third of the features per split | Half | All 17 |
+   | ---: | ---: | ---: | ---: |
+   | 1 | 12.802 | 12.768 | 12.863 |
+   | 2 | 12.705 | 12.685 | 12.732 |
+   | 5 (Day 13) | 12.620 | 12.524 | 12.565 |
+   | 10 | 12.645 | **12.520** | 12.530 |
+   | 20 | 12.836 | 12.595 | 12.558 |
+
+   Half the features (8 of 17) instead of a third (5) gains about 0.1. Leaves of 5 or 10 days are best. Leaves of 1 or 2 days are worse, so smaller leaves won't make the forest use the Diwali flag. The lowest is 10 days per leaf with half the features (12.520), a hair ahead of 5 days (12.524).
+
+3. **Absolute error beats squared error on earlier years too.** With LightGBM's default settings, absolute error wins in all three blocks: 13.57, 12.47 and 10.67 against 14.37, 13.38 and 11.08 (12.24 against 12.94 on average). Day 14 chose it to match the metric, and the earlier years agree.
+
+4. **LightGBM's settings matter far less than its loss.** The grid tries 7, 15, 31 or 63 leaves per tree, a learning rate of 0.03 or 0.1, at least 20, 50 or 100 days per leaf, and 50 to 800 trees: 144 settings, all with absolute error and trained on every day. The best is 300 trees of 31 leaves at a learning rate of 0.03, with at least 20 days per leaf (12.10). The 10 best are within 0.04 of each other and all use the smaller learning rate, which takes smaller steps and needs more trees. The default settings score 12.24, 57th of 144. Tuning gains 0.13, against 0.71 for the switch to absolute error.
+
+5. **Both models beat persistence in every block.** Persistence averages 13.47 over the three blocks, the tuned forest 12.52 and the tuned LightGBM 12.10, 10% better than persistence.
+
+6. **On validation, tuning is a tie.** The chosen settings were refitted on all the training days and scored once on the same 1,812 validation days as the models above:
+
+   | Forecast | Settings | Cross-validated MAE | MAE | RMSE | Category accuracy |
+   | --- | --- | ---: | ---: | ---: | ---: |
+   | Persistence (today's value) | | 13.47 | 9.31 | 18.2 | 74.9% |
+   | Random forest | Day 13: 5 days per leaf, a third of the features | 12.62 | 9.15 | 16.5 | 75.3% |
+   | Random forest | tuned: 10 days per leaf, half the features | 12.52 | 9.15 | 16.7 | **75.6%** |
+   | LightGBM, absolute error | Day 14: 100 trees, learning rate 0.1 | 12.24 | **8.73** | **15.4** | 75.1% |
+   | LightGBM, absolute error | tuned: 300 trees, learning rate 0.03 | **12.10** | 8.77 | 15.7 | 75.1% |
+
+   Scores for each city are in [`results/tuned_val.csv`](results/tuned_val.csv).
+
+   Tuning moved the validation MAE by 0.004 for the forest and 0.03 the wrong way for LightGBM. Both are within the noise. On a Linux machine the same code moves single settings by up to 0.1 in cross-validation, only from tiny rounding differences, and picks 500 trees instead of 300, so the best few settings are really a tie. The tuned settings are kept for the rest of the project anyway, because they were chosen on days the validation set never saw. Switching back because validation likes the defaults by 0.03 would quietly make validation a second tuning set, and its score would stop being an honest check. The big gains came from choices about the problem, the loss that matches the metric and keeping days with gaps, not from turning the knobs.
+
+**Tests.** [`tests/test_tune.py`](tests/test_tune.py) checks on made-up days that each block is forecast only from the days before it, that training keeps days with gaps while a block scores only complete days, and that every run adds exactly one line to the log, with the column names only once.
 
 ## Project layout
 
@@ -311,6 +365,7 @@ aqi-forecast/
     cams.py               scores the CAMS forecast, as it is and with one factor per city
     forest.py             random forest, with and without weather, and which features it relies on
     boosting.py           LightGBM: on complete days, on all days, and with absolute error
+    tune.py               time-series cross-validation on the training years: tries 166 settings, logs each to results/runs.csv
     check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
@@ -321,6 +376,7 @@ aqi-forecast/
     test_cams.py          checks that a CAMS day needs all 24 hours, and the city factor
     test_forest.py        checks the forest learns a jump a line can't, and gives the same result every run
     test_boosting.py      checks LightGBM learns with blank values, and that absolute error aims at the median
+    test_tune.py          checks each block is forecast only from earlier days, and that every run adds one log line
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather_era5/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
@@ -333,6 +389,8 @@ aqi-forecast/
     cams_val.csv          CAMS, CAMS with a city factor, persistence and linear per city, on the same days
     forest_val.csv        both random forests, both linear models and persistence per city, on the same days
     boosting_val.csv      the three LightGBM versions, the forest, linear and persistence per city, on the same days
+    runs.csv              every setting tune.py tried: its MAE on each block and their mean, one line per run
+    tuned_val.csv         the tuned forest and LightGBM next to their old settings and persistence per city, on the same days
   requirements.txt
 ```
 
@@ -360,6 +418,7 @@ python3 -m src.linear
 python3 -m src.cams
 python3 -m src.forest
 python3 -m src.boosting
+python3 -m src.tune
 python3 -m pytest
 ```
 
@@ -389,9 +448,11 @@ forest needs no network and takes about 20 seconds. It prints the scores of both
 
 boosting needs no network and takes about 10 seconds. It prints the scores of the three LightGBM versions next to persistence, linear regression without weather and the random forest, with each one's highest forecast, then the MAE per city and how the MAE changes as trees are added. It saves the scores per city to `results/boosting_val.csv`.
 
+tune needs no network and takes about 8 minutes on a Mac, because it fits about 500 models. It prints the three blocks with persistence's MAE on each, the forest's cross-validated MAE as trees are added and for each leaf size and feature share, squared against absolute error for LightGBM, LightGBM's 10 best settings, the chosen settings and their one score on validation. Every run adds one line per setting to `results/runs.csv` (delete the file first for a fresh log). The validation scores per city go to `results/tuned_val.csv`.
+
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 33 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 35 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 

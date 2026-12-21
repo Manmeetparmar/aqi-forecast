@@ -13,8 +13,8 @@ from src.split import split, VAL_START, load_days
 
 FEATURE_SETS = {"forest": FEATURES, "forest_no_weather": NO_WEATHER}
 
-def fit_forest(rows, columns):
-    model = RandomForestRegressor(n_estimators=300, min_samples_leaf=5, max_features=1/3, n_jobs=-1, random_state=0)
+def fit_forest(rows, columns, trees=300, min_leaf=5, max_features=1/3):
+    model = RandomForestRegressor(n_estimators=trees, min_samples_leaf=min_leaf, max_features=max_features, n_jobs=-1, random_state=0)
     model.fit(rows[columns], rows["pm25"])
     return model
 

@@ -1,0 +1,167 @@
+time,model,settings,block_1,block_2,block_3,cv_mae
+2026-12-21T18:31:10,forest,trees=50,14.333,13.16,10.74,12.744
+2026-12-21T18:31:10,forest,trees=100,14.198,13.062,10.8,12.687
+2026-12-21T18:31:10,forest,trees=200,14.084,13.017,10.798,12.633
+2026-12-21T18:31:11,forest,trees=300,14.041,13.018,10.8,12.62
+2026-12-21T18:31:12,forest,trees=500,14.014,12.988,10.819,12.607
+2026-12-21T18:31:13,forest,min_leaf=1 max_features=0.33,14.212,13.161,11.032,12.802
+2026-12-21T18:31:14,forest,min_leaf=1 max_features=0.5,14.153,13.192,10.96,12.768
+2026-12-21T18:31:17,forest,min_leaf=1 max_features=1.0,14.447,13.008,11.133,12.863
+2026-12-21T18:31:18,forest,min_leaf=2 max_features=0.33,14.14,13.079,10.898,12.705
+2026-12-21T18:31:19,forest,min_leaf=2 max_features=0.5,14.18,12.987,10.888,12.685
+2026-12-21T18:31:20,forest,min_leaf=2 max_features=1.0,14.368,12.874,10.953,12.732
+2026-12-21T18:31:21,forest,min_leaf=5 max_features=0.33,14.041,13.018,10.8,12.62
+2026-12-21T18:31:22,forest,min_leaf=5 max_features=0.5,13.969,12.824,10.779,12.524
+2026-12-21T18:31:24,forest,min_leaf=5 max_features=1.0,14.123,12.743,10.83,12.565
+2026-12-21T18:31:24,forest,min_leaf=10 max_features=0.33,14.08,13.005,10.851,12.645
+2026-12-21T18:31:25,forest,min_leaf=10 max_features=0.5,13.897,12.874,10.79,12.52
+2026-12-21T18:31:27,forest,min_leaf=10 max_features=1.0,14.066,12.726,10.796,12.53
+2026-12-21T18:31:27,forest,min_leaf=20 max_features=0.33,14.308,13.197,11.002,12.836
+2026-12-21T18:31:28,forest,min_leaf=20 max_features=0.5,14.088,12.881,10.817,12.595
+2026-12-21T18:31:29,forest,min_leaf=20 max_features=1.0,14.181,12.677,10.815,12.558
+2026-12-21T18:31:30,boosting,loss=l2,14.372,13.379,11.079,12.943
+2026-12-21T18:31:31,boosting,loss=l1,13.572,12.468,10.667,12.236
+2026-12-21T18:31:32,boosting,loss=l1 trees=50 leaves=7 rate=0.03 min_leaf=20,17.852,21.095,13.977,17.641
+2026-12-21T18:31:32,boosting,loss=l1 trees=100 leaves=7 rate=0.03 min_leaf=20,14.483,14.965,11.274,13.574
+2026-12-21T18:31:32,boosting,loss=l1 trees=200 leaves=7 rate=0.03 min_leaf=20,13.554,12.472,10.769,12.265
+2026-12-21T18:31:33,boosting,loss=l1 trees=300 leaves=7 rate=0.03 min_leaf=20,13.535,12.424,10.715,12.225
+2026-12-21T18:31:35,boosting,loss=l1 trees=500 leaves=7 rate=0.03 min_leaf=20,13.505,12.37,10.643,12.172
+2026-12-21T18:31:37,boosting,loss=l1 trees=800 leaves=7 rate=0.03 min_leaf=20,13.505,12.416,10.609,12.177
+2026-12-21T18:31:37,boosting,loss=l1 trees=50 leaves=7 rate=0.03 min_leaf=50,17.852,21.095,13.977,17.641
+2026-12-21T18:31:37,boosting,loss=l1 trees=100 leaves=7 rate=0.03 min_leaf=50,14.506,15.058,11.275,13.613
+2026-12-21T18:31:38,boosting,loss=l1 trees=200 leaves=7 rate=0.03 min_leaf=50,13.613,12.382,10.761,12.252
+2026-12-21T18:31:39,boosting,loss=l1 trees=300 leaves=7 rate=0.03 min_leaf=50,13.576,12.305,10.755,12.212
+2026-12-21T18:31:40,boosting,loss=l1 trees=500 leaves=7 rate=0.03 min_leaf=50,13.519,12.319,10.695,12.178
+2026-12-21T18:31:42,boosting,loss=l1 trees=800 leaves=7 rate=0.03 min_leaf=50,13.481,12.314,10.575,12.123
+2026-12-21T18:31:42,boosting,loss=l1 trees=50 leaves=7 rate=0.03 min_leaf=100,17.851,21.095,13.977,17.641
+2026-12-21T18:31:43,boosting,loss=l1 trees=100 leaves=7 rate=0.03 min_leaf=100,14.417,15.074,11.269,13.586
+2026-12-21T18:31:43,boosting,loss=l1 trees=200 leaves=7 rate=0.03 min_leaf=100,13.655,12.482,10.791,12.309
+2026-12-21T18:31:44,boosting,loss=l1 trees=300 leaves=7 rate=0.03 min_leaf=100,13.606,12.394,10.746,12.249
+2026-12-21T18:31:46,boosting,loss=l1 trees=500 leaves=7 rate=0.03 min_leaf=100,13.51,12.366,10.702,12.193
+2026-12-21T18:31:48,boosting,loss=l1 trees=800 leaves=7 rate=0.03 min_leaf=100,13.504,12.391,10.674,12.189
+2026-12-21T18:31:48,boosting,loss=l1 trees=50 leaves=7 rate=0.1 min_leaf=20,13.728,12.729,10.895,12.451
+2026-12-21T18:31:49,boosting,loss=l1 trees=100 leaves=7 rate=0.1 min_leaf=20,13.562,12.39,10.79,12.247
+2026-12-21T18:31:49,boosting,loss=l1 trees=200 leaves=7 rate=0.1 min_leaf=20,13.524,12.493,10.679,12.232
+2026-12-21T18:31:50,boosting,loss=l1 trees=300 leaves=7 rate=0.1 min_leaf=20,13.51,12.542,10.685,12.245
+2026-12-21T18:31:51,boosting,loss=l1 trees=500 leaves=7 rate=0.1 min_leaf=20,13.475,12.607,10.657,12.246
+2026-12-21T18:31:54,boosting,loss=l1 trees=800 leaves=7 rate=0.1 min_leaf=20,13.539,12.658,10.607,12.268
+2026-12-21T18:31:54,boosting,loss=l1 trees=50 leaves=7 rate=0.1 min_leaf=50,13.765,12.74,10.9,12.468
+2026-12-21T18:31:54,boosting,loss=l1 trees=100 leaves=7 rate=0.1 min_leaf=50,13.691,12.317,10.754,12.254
+2026-12-21T18:31:55,boosting,loss=l1 trees=200 leaves=7 rate=0.1 min_leaf=50,13.513,12.404,10.635,12.184
+2026-12-21T18:31:56,boosting,loss=l1 trees=300 leaves=7 rate=0.1 min_leaf=50,13.531,12.485,10.627,12.214
+2026-12-21T18:31:57,boosting,loss=l1 trees=500 leaves=7 rate=0.1 min_leaf=50,13.543,12.536,10.634,12.238
+2026-12-21T18:31:59,boosting,loss=l1 trees=800 leaves=7 rate=0.1 min_leaf=50,13.516,12.588,10.629,12.245
+2026-12-21T18:32:00,boosting,loss=l1 trees=50 leaves=7 rate=0.1 min_leaf=100,13.925,12.718,10.852,12.498
+2026-12-21T18:32:00,boosting,loss=l1 trees=100 leaves=7 rate=0.1 min_leaf=100,13.769,12.388,10.78,12.313
+2026-12-21T18:32:01,boosting,loss=l1 trees=200 leaves=7 rate=0.1 min_leaf=100,13.652,12.418,10.699,12.256
+2026-12-21T18:32:01,boosting,loss=l1 trees=300 leaves=7 rate=0.1 min_leaf=100,13.685,12.437,10.702,12.275
+2026-12-21T18:32:03,boosting,loss=l1 trees=500 leaves=7 rate=0.1 min_leaf=100,13.67,12.463,10.641,12.258
+2026-12-21T18:32:05,boosting,loss=l1 trees=800 leaves=7 rate=0.1 min_leaf=100,13.675,12.494,10.643,12.271
+2026-12-21T18:32:05,boosting,loss=l1 trees=50 leaves=15 rate=0.03 min_leaf=20,17.205,20.117,13.476,16.933
+2026-12-21T18:32:06,boosting,loss=l1 trees=100 leaves=15 rate=0.03 min_leaf=20,13.986,14.401,11.048,13.145
+2026-12-21T18:32:07,boosting,loss=l1 trees=200 leaves=15 rate=0.03 min_leaf=20,13.412,12.564,10.722,12.233
+2026-12-21T18:32:09,boosting,loss=l1 trees=300 leaves=15 rate=0.03 min_leaf=20,13.354,12.551,10.693,12.199
+2026-12-21T18:32:11,boosting,loss=l1 trees=500 leaves=15 rate=0.03 min_leaf=20,13.432,12.426,10.63,12.163
+2026-12-21T18:32:16,boosting,loss=l1 trees=800 leaves=15 rate=0.03 min_leaf=20,13.502,12.436,10.595,12.178
+2026-12-21T18:32:16,boosting,loss=l1 trees=50 leaves=15 rate=0.03 min_leaf=50,17.125,20.217,13.381,16.908
+2026-12-21T18:32:16,boosting,loss=l1 trees=100 leaves=15 rate=0.03 min_leaf=50,13.992,14.412,11.048,13.151
+2026-12-21T18:32:18,boosting,loss=l1 trees=200 leaves=15 rate=0.03 min_leaf=50,13.389,12.497,10.744,12.21
+2026-12-21T18:32:19,boosting,loss=l1 trees=300 leaves=15 rate=0.03 min_leaf=50,13.363,12.427,10.639,12.143
+2026-12-21T18:32:22,boosting,loss=l1 trees=500 leaves=15 rate=0.03 min_leaf=50,13.393,12.475,10.573,12.147
+2026-12-21T18:32:26,boosting,loss=l1 trees=800 leaves=15 rate=0.03 min_leaf=50,13.446,12.491,10.544,12.16
+2026-12-21T18:32:27,boosting,loss=l1 trees=50 leaves=15 rate=0.03 min_leaf=100,17.089,19.968,13.504,16.854
+2026-12-21T18:32:27,boosting,loss=l1 trees=100 leaves=15 rate=0.03 min_leaf=100,13.993,14.27,11.073,13.112
+2026-12-21T18:32:28,boosting,loss=l1 trees=200 leaves=15 rate=0.03 min_leaf=100,13.493,12.561,10.751,12.268
+2026-12-21T18:32:30,boosting,loss=l1 trees=300 leaves=15 rate=0.03 min_leaf=100,13.493,12.496,10.714,12.234
+2026-12-21T18:32:33,boosting,loss=l1 trees=500 leaves=15 rate=0.03 min_leaf=100,13.502,12.505,10.63,12.212
+2026-12-21T18:32:37,boosting,loss=l1 trees=800 leaves=15 rate=0.03 min_leaf=100,13.499,12.509,10.617,12.208
+2026-12-21T18:32:37,boosting,loss=l1 trees=50 leaves=15 rate=0.1 min_leaf=20,13.364,12.723,10.803,12.297
+2026-12-21T18:32:38,boosting,loss=l1 trees=100 leaves=15 rate=0.1 min_leaf=20,13.335,12.678,10.767,12.26
+2026-12-21T18:32:39,boosting,loss=l1 trees=200 leaves=15 rate=0.1 min_leaf=20,13.383,12.585,10.698,12.222
+2026-12-21T18:32:40,boosting,loss=l1 trees=300 leaves=15 rate=0.1 min_leaf=20,13.399,12.631,10.654,12.228
+2026-12-21T18:32:43,boosting,loss=l1 trees=500 leaves=15 rate=0.1 min_leaf=20,13.472,12.715,10.669,12.286
+2026-12-21T18:32:47,boosting,loss=l1 trees=800 leaves=15 rate=0.1 min_leaf=20,13.554,12.755,10.705,12.338
+2026-12-21T18:32:48,boosting,loss=l1 trees=50 leaves=15 rate=0.1 min_leaf=50,13.514,12.662,10.807,12.328
+2026-12-21T18:32:48,boosting,loss=l1 trees=100 leaves=15 rate=0.1 min_leaf=50,13.485,12.54,10.71,12.245
+2026-12-21T18:32:49,boosting,loss=l1 trees=200 leaves=15 rate=0.1 min_leaf=50,13.643,12.564,10.717,12.308
+2026-12-21T18:32:51,boosting,loss=l1 trees=300 leaves=15 rate=0.1 min_leaf=50,13.669,12.623,10.694,12.328
+2026-12-21T18:32:54,boosting,loss=l1 trees=500 leaves=15 rate=0.1 min_leaf=50,13.728,12.66,10.672,12.353
+2026-12-21T18:32:58,boosting,loss=l1 trees=800 leaves=15 rate=0.1 min_leaf=50,13.77,12.676,10.663,12.369
+2026-12-21T18:32:58,boosting,loss=l1 trees=50 leaves=15 rate=0.1 min_leaf=100,13.598,12.684,10.868,12.383
+2026-12-21T18:32:59,boosting,loss=l1 trees=100 leaves=15 rate=0.1 min_leaf=100,13.619,12.618,10.783,12.34
+2026-12-21T18:33:00,boosting,loss=l1 trees=200 leaves=15 rate=0.1 min_leaf=100,13.609,12.671,10.705,12.328
+2026-12-21T18:33:01,boosting,loss=l1 trees=300 leaves=15 rate=0.1 min_leaf=100,13.634,12.674,10.702,12.336
+2026-12-21T18:33:04,boosting,loss=l1 trees=500 leaves=15 rate=0.1 min_leaf=100,13.65,12.721,10.717,12.363
+2026-12-21T18:33:08,boosting,loss=l1 trees=800 leaves=15 rate=0.1 min_leaf=100,13.665,12.714,10.697,12.359
+2026-12-21T18:33:09,boosting,loss=l1 trees=50 leaves=31 rate=0.03 min_leaf=20,16.715,19.219,13.132,16.355
+2026-12-21T18:33:10,boosting,loss=l1 trees=100 leaves=31 rate=0.03 min_leaf=20,13.756,14.017,10.93,12.901
+2026-12-21T18:33:12,boosting,loss=l1 trees=200 leaves=31 rate=0.03 min_leaf=20,13.306,12.638,10.651,12.199
+2026-12-21T18:33:16,boosting,loss=l1 trees=300 leaves=31 rate=0.03 min_leaf=20,13.24,12.496,10.574,12.103
+2026-12-21T18:33:21,boosting,loss=l1 trees=500 leaves=31 rate=0.03 min_leaf=20,13.446,12.434,10.534,12.138
+2026-12-21T18:33:29,boosting,loss=l1 trees=800 leaves=31 rate=0.03 min_leaf=20,13.487,12.445,10.53,12.154
+2026-12-21T18:33:30,boosting,loss=l1 trees=50 leaves=31 rate=0.03 min_leaf=50,16.622,19.183,13.041,16.282
+2026-12-21T18:33:31,boosting,loss=l1 trees=100 leaves=31 rate=0.03 min_leaf=50,13.855,13.775,10.893,12.841
+2026-12-21T18:33:33,boosting,loss=l1 trees=200 leaves=31 rate=0.03 min_leaf=50,13.458,12.449,10.638,12.182
+2026-12-21T18:33:36,boosting,loss=l1 trees=300 leaves=31 rate=0.03 min_leaf=50,13.456,12.427,10.552,12.145
+2026-12-21T18:33:41,boosting,loss=l1 trees=500 leaves=31 rate=0.03 min_leaf=50,13.45,12.415,10.538,12.134
+2026-12-21T18:33:49,boosting,loss=l1 trees=800 leaves=31 rate=0.03 min_leaf=50,13.515,12.427,10.523,12.155
+2026-12-21T18:33:49,boosting,loss=l1 trees=50 leaves=31 rate=0.03 min_leaf=100,16.291,18.797,13.025,16.038
+2026-12-21T18:33:50,boosting,loss=l1 trees=100 leaves=31 rate=0.03 min_leaf=100,13.713,13.696,10.942,12.784
+2026-12-21T18:33:52,boosting,loss=l1 trees=200 leaves=31 rate=0.03 min_leaf=100,13.449,12.556,10.674,12.226
+2026-12-21T18:33:55,boosting,loss=l1 trees=300 leaves=31 rate=0.03 min_leaf=100,13.441,12.507,10.653,12.2
+2026-12-21T18:34:00,boosting,loss=l1 trees=500 leaves=31 rate=0.03 min_leaf=100,13.42,12.515,10.616,12.183
+2026-12-21T18:34:08,boosting,loss=l1 trees=800 leaves=31 rate=0.03 min_leaf=100,13.451,12.505,10.61,12.189
+2026-12-21T18:34:08,boosting,loss=l1 trees=50 leaves=31 rate=0.1 min_leaf=20,13.571,12.602,10.739,12.304
+2026-12-21T18:34:09,boosting,loss=l1 trees=100 leaves=31 rate=0.1 min_leaf=20,13.572,12.468,10.667,12.236
+2026-12-21T18:34:11,boosting,loss=l1 trees=200 leaves=31 rate=0.1 min_leaf=20,13.627,12.519,10.7,12.282
+2026-12-21T18:34:14,boosting,loss=l1 trees=300 leaves=31 rate=0.1 min_leaf=20,13.723,12.566,10.688,12.326
+2026-12-21T18:34:19,boosting,loss=l1 trees=500 leaves=31 rate=0.1 min_leaf=20,13.811,12.627,10.677,12.372
+2026-12-21T18:34:27,boosting,loss=l1 trees=800 leaves=31 rate=0.1 min_leaf=20,13.839,12.612,10.71,12.387
+2026-12-21T18:34:27,boosting,loss=l1 trees=50 leaves=31 rate=0.1 min_leaf=50,13.561,12.58,10.667,12.269
+2026-12-21T18:34:28,boosting,loss=l1 trees=100 leaves=31 rate=0.1 min_leaf=50,13.539,12.49,10.595,12.208
+2026-12-21T18:34:31,boosting,loss=l1 trees=200 leaves=31 rate=0.1 min_leaf=50,13.693,12.401,10.583,12.226
+2026-12-21T18:34:34,boosting,loss=l1 trees=300 leaves=31 rate=0.1 min_leaf=50,13.729,12.41,10.593,12.244
+2026-12-21T18:34:39,boosting,loss=l1 trees=500 leaves=31 rate=0.1 min_leaf=50,13.788,12.443,10.639,12.29
+2026-12-21T18:34:47,boosting,loss=l1 trees=800 leaves=31 rate=0.1 min_leaf=50,13.824,12.458,10.655,12.312
+2026-12-21T18:34:47,boosting,loss=l1 trees=50 leaves=31 rate=0.1 min_leaf=100,13.535,12.641,10.699,12.292
+2026-12-21T18:34:48,boosting,loss=l1 trees=100 leaves=31 rate=0.1 min_leaf=100,13.502,12.529,10.686,12.239
+2026-12-21T18:34:50,boosting,loss=l1 trees=200 leaves=31 rate=0.1 min_leaf=100,13.59,12.496,10.666,12.25
+2026-12-21T18:34:53,boosting,loss=l1 trees=300 leaves=31 rate=0.1 min_leaf=100,13.627,12.496,10.675,12.266
+2026-12-21T18:34:58,boosting,loss=l1 trees=500 leaves=31 rate=0.1 min_leaf=100,13.688,12.507,10.664,12.286
+2026-12-21T18:35:06,boosting,loss=l1 trees=800 leaves=31 rate=0.1 min_leaf=100,13.724,12.511,10.679,12.305
+2026-12-21T18:35:07,boosting,loss=l1 trees=50 leaves=63 rate=0.03 min_leaf=20,16.575,18.961,12.953,16.163
+2026-12-21T18:35:09,boosting,loss=l1 trees=100 leaves=63 rate=0.03 min_leaf=20,13.719,13.735,10.846,12.767
+2026-12-21T18:35:13,boosting,loss=l1 trees=200 leaves=63 rate=0.03 min_leaf=20,13.394,12.591,10.622,12.202
+2026-12-21T18:35:20,boosting,loss=l1 trees=300 leaves=63 rate=0.03 min_leaf=20,13.464,12.551,10.609,12.208
+2026-12-21T18:35:29,boosting,loss=l1 trees=500 leaves=63 rate=0.03 min_leaf=20,13.541,12.413,10.57,12.175
+2026-12-21T18:35:44,boosting,loss=l1 trees=800 leaves=63 rate=0.03 min_leaf=20,13.593,12.43,10.528,12.184
+2026-12-21T18:35:45,boosting,loss=l1 trees=50 leaves=63 rate=0.03 min_leaf=50,16.233,18.591,12.854,15.893
+2026-12-21T18:35:47,boosting,loss=l1 trees=100 leaves=63 rate=0.03 min_leaf=50,13.695,13.537,10.834,12.689
+2026-12-21T18:35:51,boosting,loss=l1 trees=200 leaves=63 rate=0.03 min_leaf=50,13.32,12.481,10.643,12.148
+2026-12-21T18:35:57,boosting,loss=l1 trees=300 leaves=63 rate=0.03 min_leaf=50,13.338,12.436,10.59,12.122
+2026-12-21T18:36:07,boosting,loss=l1 trees=500 leaves=63 rate=0.03 min_leaf=50,13.369,12.417,10.593,12.126
+2026-12-21T18:36:22,boosting,loss=l1 trees=800 leaves=63 rate=0.03 min_leaf=50,13.418,12.393,10.588,12.133
+2026-12-21T18:36:23,boosting,loss=l1 trees=50 leaves=63 rate=0.03 min_leaf=100,16.04,17.869,12.716,15.542
+2026-12-21T18:36:24,boosting,loss=l1 trees=100 leaves=63 rate=0.03 min_leaf=100,13.556,13.326,10.738,12.54
+2026-12-21T18:36:28,boosting,loss=l1 trees=200 leaves=63 rate=0.03 min_leaf=100,13.316,12.483,10.566,12.122
+2026-12-21T18:36:32,boosting,loss=l1 trees=300 leaves=63 rate=0.03 min_leaf=100,13.327,12.447,10.554,12.109
+2026-12-21T18:36:40,boosting,loss=l1 trees=500 leaves=63 rate=0.03 min_leaf=100,13.361,12.441,10.549,12.117
+2026-12-21T18:36:53,boosting,loss=l1 trees=800 leaves=63 rate=0.03 min_leaf=100,13.419,12.447,10.563,12.143
+2026-12-21T18:36:54,boosting,loss=l1 trees=50 leaves=63 rate=0.1 min_leaf=20,13.593,12.734,10.735,12.354
+2026-12-21T18:36:56,boosting,loss=l1 trees=100 leaves=63 rate=0.1 min_leaf=20,13.701,12.604,10.666,12.324
+2026-12-21T18:36:59,boosting,loss=l1 trees=200 leaves=63 rate=0.1 min_leaf=20,13.792,12.525,10.649,12.322
+2026-12-21T18:37:05,boosting,loss=l1 trees=300 leaves=63 rate=0.1 min_leaf=20,13.864,12.533,10.662,12.353
+2026-12-21T18:37:15,boosting,loss=l1 trees=500 leaves=63 rate=0.1 min_leaf=20,13.943,12.556,10.67,12.39
+2026-12-21T18:37:31,boosting,loss=l1 trees=800 leaves=63 rate=0.1 min_leaf=20,14.012,12.558,10.662,12.411
+2026-12-21T18:37:32,boosting,loss=l1 trees=50 leaves=63 rate=0.1 min_leaf=50,13.468,12.447,10.692,12.202
+2026-12-21T18:37:34,boosting,loss=l1 trees=100 leaves=63 rate=0.1 min_leaf=50,13.495,12.356,10.645,12.166
+2026-12-21T18:37:39,boosting,loss=l1 trees=200 leaves=63 rate=0.1 min_leaf=50,13.619,12.344,10.62,12.194
+2026-12-21T18:37:45,boosting,loss=l1 trees=300 leaves=63 rate=0.1 min_leaf=50,13.663,12.359,10.629,12.217
+2026-12-21T18:37:55,boosting,loss=l1 trees=500 leaves=63 rate=0.1 min_leaf=50,13.692,12.381,10.648,12.24
+2026-12-21T18:38:10,boosting,loss=l1 trees=800 leaves=63 rate=0.1 min_leaf=50,13.697,12.402,10.659,12.253
+2026-12-21T18:38:11,boosting,loss=l1 trees=50 leaves=63 rate=0.1 min_leaf=100,13.586,12.638,10.571,12.265
+2026-12-21T18:38:12,boosting,loss=l1 trees=100 leaves=63 rate=0.1 min_leaf=100,13.505,12.497,10.517,12.173
+2026-12-21T18:38:16,boosting,loss=l1 trees=200 leaves=63 rate=0.1 min_leaf=100,13.585,12.51,10.554,12.216
+2026-12-21T18:38:20,boosting,loss=l1 trees=300 leaves=63 rate=0.1 min_leaf=100,13.619,12.518,10.595,12.244
+2026-12-21T18:38:29,boosting,loss=l1 trees=500 leaves=63 rate=0.1 min_leaf=100,13.66,12.53,10.605,12.265
+2026-12-21T18:38:42,boosting,loss=l1 trees=800 leaves=63 rate=0.1 min_leaf=100,13.686,12.537,10.616,12.28
