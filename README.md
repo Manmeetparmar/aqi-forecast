@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -99,7 +99,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 2. **Split by time, never randomly (done, see [the split](#train-validation-and-test-split)):** a random split would let the model see the future of the days it is tested on.
 3. **Baselines first (done, see [Baselines](#baselines)):** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast (done, see [CAMS forecast](#cams-forecast)).
 4. **Features (done, see [Features](#features)):** PM2.5 lags (1, 2, 3, 7 days), 3- and 7-day means, weather, wind direction as sine and cosine, month, weekday and a Diwali flag. A test checks that no feature uses the target day's value or any later day.
-5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest (done, see [Random forest](#random-forest)), LightGBM (done, see [LightGBM](#lightgbm)) and an MLP, tuned with time-series cross-validation (done for the forest and LightGBM, see [Tuning](#tuning)). MLP results are reported as mean and spread over several seeds.
+5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest (done, see [Random forest](#random-forest)), LightGBM (done, see [LightGBM](#lightgbm)) and an MLP, tuned with time-series cross-validation (done for the forest and LightGBM, see [Tuning](#tuning)). One model serves all 11 cities (see [One model or one per city](#one-model-or-one-per-city)). MLP results are reported as mean and spread over several seeds.
 6. **Metrics (done, see [Metrics](#metrics)):** MAE, RMSE, and how often the CPCB AQI category is right.
 7. **Ship:** a FastAPI service, a dashboard, a daily GitHub Actions job, weekly retraining that only replaces the model if the new one is better, and alerts when live error drifts.
 
@@ -346,6 +346,26 @@ Each block covers about 2,000 days, like validation. The middle one is two years
 
 **Tests.** [`tests/test_tune.py`](tests/test_tune.py) checks on made-up days that each block is forecast only from the days before it, that training keeps days with gaps while a block scores only complete days, and that every run adds exactly one line to the log, with the column names only once.
 
+## One model or one per city
+
+So far one LightGBM learns from all 11 cities together and is never told which city a day belongs to. [`src/cities.py`](src/cities.py) compares it with two other versions: the same model with the city added as an 18th feature, and 11 separate models that each learn only from their own city's days. All use absolute error. The two shared models use the settings chosen in [Tuning](#tuning). The per-city models have far fewer days (568 to 1,969 each), so they get their own search over 18 settings, on the same three blocks.
+
+| Forecast | Block 1 | Block 2 | Block 3 | Cross-validated MAE | Validation MAE | RMSE | Category accuracy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Persistence (today's value) | 14.85 | 13.72 | 11.83 | 13.47 | 9.31 | 18.2 | 74.9% |
+| **One model, without the city (kept)** | 13.24 | 12.50 | **10.57** | 12.10 | **8.77** | **15.7** | 75.1% |
+| One model, city as a feature | **13.17** | **12.36** | 10.60 | **12.04** | 8.93 | 15.8 | 73.9% |
+| One model per city | 14.13 | 12.87 | 11.23 | 12.74 | 9.12 | 16.2 | **75.4%** |
+
+Scores for each city are in [`results/cities_val.csv`](results/cities_val.csv), and every setting tried is in [`results/runs.csv`](results/runs.csv).
+
+1. **One model per city loses.** Even with its own best settings (200 trees of 7 leaves, at least 10 days per leaf), its MAE is 0.64 worse in cross-validation, and it loses in all three blocks. On validation it loses too, 9.12 against 8.77, and wins in only 4 of the 11 cities. It does beat persistence, but a single city has too few days to learn from.
+2. **Telling the shared model the city is a tie, so the simpler model stays.** The city lowers the cross-validated MAE by only 0.06, and in the most recent block it doesn't help. [Tuning](#tuning) found that the same code moves by up to 0.1 between two computers, so a more complicated version has to win by more than that.
+3. **On validation the city's name hurts, because it goes stale.** The MAE rises from 8.77 to 8.93, most of all in Patna (8.8 to 10.6), Jodhpur (7.1 to 7.9) and Hyderabad (6.7 to 7.4). In July to December, Patna averaged 87 µg/m³ in the training years and 44 in 2025. Jodhpur went from 73 to 36. A model that knows the name has learned that Patna is smoggy, so it forecasts 7.0 too high there on average. Without the name it relies on the last few days, which already show the new level, and it is 3.3 too high. Part of the change comes from the stations: Jodhpur had one sensor with data before 2025 and has five from 2025 (see [Cities and stations](#cities-and-stations)), so its average now describes a different mix of places. The name does help in some cities, most in Bathinda (13.8 to 12.7).
+4. **The shared model works for a city it has never seen.** As a check, each city was forecast by a model trained only on the other 10. That scores 9.07 on validation, better than persistence (9.31) and as good as the models trained on the city itself (9.12). So the model has learned how PM2.5 moves from day to day, not facts about these 11 cities, and a new city could be added without retraining.
+
+**Tests.** [`tests/test_cities.py`](tests/test_cities.py) checks, on two made-up cities where one is always 100 µg/m³ higher, that each city is forecast by its own model and that every forecast lands on the right row. It also checks that a shared model forecasts the middle of the two without the city's name, and gets both right with it.
+
 ## Project layout
 
 ```text
@@ -366,6 +386,7 @@ aqi-forecast/
     forest.py             random forest, with and without weather, and which features it relies on
     boosting.py           LightGBM: on complete days, on all days, and with absolute error
     tune.py               time-series cross-validation on the training years: tries 166 settings, logs each to results/runs.csv
+    cities.py             one LightGBM for all cities, with and without the city's name, against one per city
     check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
@@ -377,6 +398,7 @@ aqi-forecast/
     test_forest.py        checks the forest learns a jump a line can't, and gives the same result every run
     test_boosting.py      checks LightGBM learns with blank values, and that absolute error aims at the median
     test_tune.py          checks each block is forecast only from earlier days, and that every run adds one log line
+    test_cities.py        checks each city gets its own model's forecast, and that a shared model can use the city's name
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather_era5/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
@@ -389,7 +411,8 @@ aqi-forecast/
     cams_val.csv          CAMS, CAMS with a city factor, persistence and linear per city, on the same days
     forest_val.csv        both random forests, both linear models and persistence per city, on the same days
     boosting_val.csv      the three LightGBM versions, the forest, linear and persistence per city, on the same days
-    runs.csv              every setting tune.py tried: its MAE on each block and their mean, one line per run
+    cities_val.csv        one model with and without the city's name, one per city, and persistence per city, on the same days
+    runs.csv              every setting tune.py and cities.py tried: its MAE on each block and their mean, one line per run
     tuned_val.csv         the tuned forest and LightGBM next to their old settings and persistence per city, on the same days
   requirements.txt
 ```
@@ -419,6 +442,7 @@ python3 -m src.cams
 python3 -m src.forest
 python3 -m src.boosting
 python3 -m src.tune
+python3 -m src.cities
 python3 -m pytest
 ```
 
@@ -450,9 +474,11 @@ boosting needs no network and takes about 10 seconds. It prints the scores of th
 
 tune needs no network and takes about 8 minutes on a Mac, because it fits about 500 models. It prints the three blocks with persistence's MAE on each, the forest's cross-validated MAE as trees are added and for each leaf size and feature share, squared against absolute error for LightGBM, LightGBM's 10 best settings, the chosen settings and their one score on validation. Every run adds one line per setting to `results/runs.csv` (delete the file first for a fresh log). The validation scores per city go to `results/tuned_val.csv`.
 
+cities needs no network and takes about 4 minutes on a Mac. It prints the cross-validated MAE of the per-city models for each setting, each version's MAE on the three blocks, their one score on validation, the MAE per city, and each city's average PM2.5 before and during validation next to each model's average error. It adds 20 lines to `results/runs.csv` and saves the validation scores per city to `results/cities_val.csv`.
+
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 35 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 37 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
