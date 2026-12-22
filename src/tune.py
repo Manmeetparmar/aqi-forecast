@@ -41,16 +41,16 @@ def log_run(model, settings, errors, path=RUNS):
     path.parent.mkdir(exist_ok=True)
     pd.DataFrame([row]).to_csv(path, mode="a", header= not path.exists(), index=False)
 
-def cross_validate(model, fit, rows, settings):
+def cross_validate(model, fit, rows, settings, columns=FEATURES):
     errors = []
     for before, block in folds(rows):
-        fitted = fit(before, FEATURES, **settings)
-        errors.append(mae(block["pm25"], fitted.predict(block[FEATURES])))
+        fitted = fit(before, columns, **settings)
+        errors.append(mae(block["pm25"], fitted.predict(block[columns])))
     log_run(model, settings, errors)
     return sum(errors) / len(errors)
 
-def search(model, fit, rows, grid):
-    tried = [cross_validate(model, fit, rows, settings) for settings in grid]
+def search(model, fit, rows, grid, columns=FEATURES):
+    tried = [cross_validate(model, fit, rows, settings, columns) for settings in grid]
     best = grid[tried.index(min(tried))]
     table = pd.DataFrame(grid)
     table["cv_mae"] = tried
