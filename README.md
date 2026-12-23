@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -99,7 +99,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 2. **Split by time, never randomly (done, see [the split](#train-validation-and-test-split)):** a random split would let the model see the future of the days it is tested on.
 3. **Baselines first (done, see [Baselines](#baselines)):** tomorrow = today, the 7-day mean, same day last week, and the CAMS forecast (done, see [CAMS forecast](#cams-forecast)).
 4. **Features (done, see [Features](#features)):** PM2.5 lags (1, 2, 3, 7 days), 3- and 7-day means, weather, wind direction as sine and cosine, month, weekday and a Diwali flag. A test checks that no feature uses the target day's value or any later day.
-5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest (done, see [Random forest](#random-forest)), LightGBM (done, see [LightGBM](#lightgbm)) and an MLP, tuned with time-series cross-validation (done for the forest and LightGBM, see [Tuning](#tuning)). One model serves all 11 cities (see [One model or one per city](#one-model-or-one-per-city)). MLP results are reported as mean and spread over several seeds.
+5. **Models:** linear regression (done, see [Linear regression](#linear-regression)), random forest (done, see [Random forest](#random-forest)), LightGBM (done, see [LightGBM](#lightgbm)) and an MLP (done, see [Neural network](#neural-network)). The trees are tuned with time-series cross-validation (done for the forest and LightGBM, see [Tuning](#tuning)). One model serves all 11 cities (see [One model or one per city](#one-model-or-one-per-city)). MLP results are reported as mean and spread over several seeds.
 6. **Metrics (done, see [Metrics](#metrics)):** MAE, RMSE, and how often the CPCB AQI category is right.
 7. **Ship:** a FastAPI service, a dashboard, a daily GitHub Actions job, weekly retraining that only replaces the model if the new one is better, and alerts when live error drifts.
 
@@ -366,6 +366,43 @@ Scores for each city are in [`results/cities_val.csv`](results/cities_val.csv), 
 
 **Tests.** [`tests/test_cities.py`](tests/test_cities.py) checks, on two made-up cities where one is always 100 µg/m³ higher, that each city is forecast by its own model and that every forecast lands on the right row. It also checks that a shared model forecasts the middle of the two without the city's name, and gets both right with it.
 
+## Neural network
+
+[`src/mlp.py`](src/mlp.py) fits a small neural network, scikit-learn's `MLPRegressor`: the 17 features, one hidden layer of 64 neurons with ReLU, one output, 1,217 weights in total. Three things are added that the tree models don't need:
+
+- **Scaling.** Every input and the target are shifted and scaled to mean 0 and standard deviation 1, learned from the training days only.
+- **A log scale for PM2.5.** The six PM2.5 inputs and the target go through log(1 + x), and the forecast is turned back into µg/m³. PM2.5 has a long tail of very bad days (skewness 2.7, and 0.1 after the log). `MLPRegressor` can't train on absolute error, but squared error on the log scale aims close to the median, which is what absolute error does for LightGBM.
+- **Early stopping.** A random 10% of the training days is held out. Training stops when 10 passes in a row bring no real improvement on it, and the best weights are kept. The held-out days only decide when to stop. The scores below come from later blocks and from validation.
+
+A network starts from random weights, so two runs that differ only in their seed give different scores. Every version is run with 5 seeds and reported as mean ± standard deviation. It uses the same three blocks as [Tuning](#tuning), and only the 6,502 complete training days, because a network can't take blank values.
+
+| Version | Cross-validated MAE, 5 seeds | Lowest | Highest |
+| --- | ---: | ---: | ---: |
+| **64 neurons, scaling, log and early stopping** | 12.59 ± 0.18 | 12.45 | 12.88 |
+| Without scaling the inputs | 14.85 ± 0.30 | 14.43 | 15.19 |
+| Without the log | 13.27 ± 0.11 | 13.11 | 13.40 |
+| Without early stopping | 13.25 ± 0.36 | 12.77 | 13.77 |
+| 16 neurons | 12.78 ± 0.14 | 12.61 | 12.99 |
+| 256 neurons | 12.48 ± 0.16 | 12.26 | 12.69 |
+
+| Forecast | Trained on | Cross-validated MAE | Validation MAE | RMSE | Category accuracy |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Persistence (today's value) | | 13.47 | 9.31 | 18.2 | 74.9% |
+| Neural network, mean of 5 seeds | 6,502 complete days | 12.59 ± 0.18 | 8.87 ± 0.12 | 16.1 ± 0.3 | 76.1% ± 0.5 |
+| Neural network, forecasts of the 5 seeds averaged | 6,502 complete days | 12.25 | **8.67** | 15.8 | **76.2%** |
+| LightGBM | 6,502 complete days | 12.51 | | | |
+| **LightGBM (kept)** | all 11,112 days | **12.10** | 8.77 | **15.7** | 75.1% |
+
+Scores for each city and seed are in [`results/mlp_val.csv`](results/mlp_val.csv), and every run is in [`results/runs.csv`](results/runs.csv).
+
+1. **A single run could have told either story.** The best of the 5 seeds scores 8.70 on validation and the worst 9.02, with LightGBM at 8.77 in between. Reporting one seed would have meant reporting luck.
+2. **Scaling, the log and early stopping all help, by more than the spread between seeds.** Without scaling the inputs the network (14.85) is worse than persistence (13.47).
+3. **The size of the network matters little.** 256 neurons beat 64 by 0.11 in cross-validation, less than the spread between seeds, so the smaller network stays.
+4. **Averaging the 5 networks' forecasts beats a typical single one,** 12.25 against 12.59 in cross-validation, and even the best of the 5 (12.45). Each network makes its own random mistakes, and averaging cancels part of them, as in a random forest.
+5. **LightGBM stays the model, because it can use more of the data.** Trained on the same complete days, the averaged network is ahead of it (12.25 against 12.51, though LightGBM's settings were tuned on all the days). But LightGBM also learns from the 4,610 days with a gap in their PM2.5 history, and that takes it to 12.10. The averaged network was to replace it only if it won by more than 0.1 in cross-validation, and it is 0.14 behind. On validation the two are close: 8.67 against 8.77, with the network ahead in 7 of the 11 cities. LightGBM is also simpler to run: one model instead of five, no scaling, and it still gives a forecast when a recent day's reading is missing.
+
+**Tests.** [`tests/test_mlp.py`](tests/test_mlp.py) checks that only the PM2.5 inputs are logged and the original table isn't changed, that forecasts come back in µg/m³, that the same seed gives the same forecast and another seed a different one, and that the averaged model is the mean of its 5 networks.
+
 ## Project layout
 
 ```text
@@ -387,6 +424,7 @@ aqi-forecast/
     boosting.py           LightGBM: on complete days, on all days, and with absolute error
     tune.py               time-series cross-validation on the training years: tries 166 settings, logs each to results/runs.csv
     cities.py             one LightGBM for all cities, with and without the city's name, against one per city
+    mlp.py                a small neural network over 5 seeds, without each of its parts, and against LightGBM
     check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
@@ -399,6 +437,7 @@ aqi-forecast/
     test_boosting.py      checks LightGBM learns with blank values, and that absolute error aims at the median
     test_tune.py          checks each block is forecast only from earlier days, and that every run adds one log line
     test_cities.py        checks each city gets its own model's forecast, and that a shared model can use the city's name
+    test_mlp.py           checks the log is undone, that a seed repeats, and that the average is the mean of the 5 networks
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather_era5/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
@@ -412,7 +451,8 @@ aqi-forecast/
     forest_val.csv        both random forests, both linear models and persistence per city, on the same days
     boosting_val.csv      the three LightGBM versions, the forest, linear and persistence per city, on the same days
     cities_val.csv        one model with and without the city's name, one per city, and persistence per city, on the same days
-    runs.csv              every setting tune.py and cities.py tried: its MAE on each block and their mean, one line per run
+    mlp_val.csv           each of the 5 networks, their average, LightGBM and persistence per city, on the same days
+    runs.csv              every setting tune.py, cities.py and mlp.py tried: its MAE
     tuned_val.csv         the tuned forest and LightGBM next to their old settings and persistence per city, on the same days
   requirements.txt
 ```
@@ -443,6 +483,7 @@ python3 -m src.forest
 python3 -m src.boosting
 python3 -m src.tune
 python3 -m src.cities
+python3 -m src.mlp
 python3 -m pytest
 ```
 
@@ -476,9 +517,11 @@ tune needs no network and takes about 8 minutes on a Mac, because it fits about 
 
 cities needs no network and takes about 4 minutes on a Mac. It prints the cross-validated MAE of the per-city models for each setting, each version's MAE on the three blocks, their one score on validation, the MAE per city, and each city's average PM2.5 before and during validation next to each model's average error. It adds 20 lines to `results/runs.csv` and saves the validation scores per city to `results/cities_val.csv`.
 
+mlp needs no network connection and takes about 30 seconds. It prints the cross-validated MAE of the neural network with and without each of its parts (mean and spread over 5 seeds), the averaged network next to LightGBM, their one score on validation, and the MAE per city. It adds 33 lines to `results/runs.csv` and saves the validation scores per city to `results/mlp_val.csv`.
+
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 37 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 40 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
