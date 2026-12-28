@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds, errors studied by city, season and AQI category).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -123,7 +123,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 - Validation covers the monsoon, Diwali (20 October 2025) and the start of winter. Test covers almost a full year.
 - Every city has at least 167 days in validation and 260 in test.
 
-**The test set stays locked.** `split()` returns only train and validation. The test days come from a separate function, `test_part()`, which nothing will call until the final evaluation. Checking test scores while choosing a model would quietly turn the test set into a second validation set.
+**The test set stays locked.** `split()` returns only train and validation. The test days come from a separate function, `test_part()`. Only [`src/final.py`](src/final.py) scores them, once (see [Final test](#final-test)). Checking test scores while choosing a model would quietly turn the test set into a second validation set.
 
 ## Metrics
 
@@ -403,6 +403,54 @@ Scores for each city and seed are in [`results/mlp_val.csv`](results/mlp_val.csv
 
 **Tests.** [`tests/test_mlp.py`](tests/test_mlp.py) checks that only the PM2.5 inputs are logged and the original table isn't changed, that forecasts come back in µg/m³, that the same seed gives the same forecast and another seed a different one, and that the averaged model is the mean of its 5 networks.
 
+## Where the model fails
+
+[`src/errors.py`](src/errors.py) splits the errors by city, season and AQI category, always next to persistence. Validation covers only July to December, so the main tables use the three blocks from [Tuning](#tuning): 4,258 days from July 2021 to June 2025, each forecast by a model trained only on the days before its block. Seasons are the four used by the India Meteorological Department.
+
+| Days | Count | Average PM2.5 | Persistence MAE | LightGBM MAE |
+| --- | ---: | ---: | ---: | ---: |
+| Winter (January, February) | 420 | 99.5 | 22.6 | **18.5** |
+| Pre-monsoon (March to May) | 1,528 | 46.1 | 10.6 | **9.6** |
+| Monsoon (June to September) | 1,183 | 27.8 | 6.8 | **6.4** |
+| Post-monsoon (October to December) | 1,127 | 92.8 | 20.3 | **18.5** |
+| Good | 1,506 | 19.4 | 5.8 | **5.7** |
+| Satisfactory | 1,277 | 43.1 | 10.0 | **8.6** |
+| Moderate | 776 | 73.6 | 14.5 | **12.3** |
+| Poor | 321 | 102.5 | 19.9 | **18.6** |
+| Very Poor | 299 | 169.6 | 37.1 | **29.2** |
+| Severe | 79 | 312.9 | **80.4** | 90.0 |
+
+The same forecasts used as an alarm, warning whenever the forecast is above the limit:
+
+| Alarm | Forecast | Bad days | Caught | Missed | False alarms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Above 120 (Very Poor or worse) | Persistence | 378 | **309** | **69** | 77 |
+| Above 120 (Very Poor or worse) | LightGBM | 378 | 303 | 75 | **50** |
+| Above 250 (Severe) | Persistence | 79 | **45** | **34** | 34 |
+| Above 250 (Severe) | LightGBM | 79 | 13 | 66 | **7** |
+
+1. **Severe days are the weak spot.** LightGBM forecast only 13 of the 79 Severe days as Severe, against 45 for persistence, and its MAE on them is higher (90.0 against 80.4). It is trained on absolute error, so it aims at the middle of similar past days, and the middle of a smog episode is lower than its worst day. Validation shows the same on far fewer days: 2 of 8 against 4 of 8.
+2. **Everywhere else it is ahead.** It has the lower MAE in all four seasons and in the other five categories, most of all in winter (18.5 against 22.6) and on Very Poor days (29.2 against 37.1). As an alarm above 120 it catches almost as many days as persistence with a third fewer false alarms.
+3. **It can't see a sudden jump coming.** Its largest errors are days when PM2.5 shot up overnight: Delhi's smog of November 2024 (470 one day, 665 the next, forecast 232) and the day after Diwali in Lucknow (100, then 242, forecast 127). Two August days in Bathinda (32, then 226) come from a single station in the middle of the monsoon and may be a sensor fault. The worst 5% of days hold 76% of the squared error.
+4. **No city stands out as a failure.** Over these blocks LightGBM beats persistence in all 11 cities, most in Delhi (21.4 against 25.0). On validation it is behind in Hyderabad (6.7 against 5.9) and slightly behind in Kolkata and Jodhpur, but not in the earlier years, so this may be noise.
+
+**How to read the category rows.** These days are grouped by how they turned out. On a day picked because it was extreme, almost any forecast looks too low: LightGBM is 89 too low on average on Severe days, and persistence 37. So the comparison between the two is the finding, not the error itself.
+
+**Tests.** [`tests/test_errors.py`](tests/test_errors.py) checks the error tables and the alarm counts on small examples worked out by hand.
+
+## Final test
+
+No model has been trained, tuned or chosen on the 2026 days (1 January to 8 December). They are not completely unseen: the cleaning rules and the first plots were made on all the data, before the split existed. But no forecast has been scored on them. [`src/final.py`](src/final.py) does that once. These rules were written down and pushed before the run:
+
+1. **The model is LightGBM** with the settings chosen in [Tuning](#tuning), whatever the test says. The other models are scored next to it for comparison only.
+2. It is trained on all 13,094 days before 2026, which now includes validation. The settings don't change.
+3. The result is its MAE against persistence on the same days. It counts as better only if the 95% range of the gain is above 0. The range comes from drawing the weeks 2,000 times at random with repeats, because days in the same week are not independent.
+4. One run. The model is not changed because of the result.
+
+Without an argument, `src/final.py` runs a rehearsal: the same code on the validation days, which gives the same scores as the sections above. **The real run has not happened yet.**
+
+**Tests.** [`tests/test_final.py`](tests/test_final.py) checks that no model's forecast changes when the real values of the forecast days change, and that the 95% range is right for a model that is always better and for one that is no better.
+
 ## Project layout
 
 ```text
@@ -425,6 +473,8 @@ aqi-forecast/
     tune.py               time-series cross-validation on the training years: tries 166 settings, logs each to results/runs.csv
     cities.py             one LightGBM for all cities, with and without the city's name, against one per city
     mlp.py                a small neural network over 5 seeds, without each of its parts, and against LightGBM
+    errors.py             where the model fails: by city, season and AQI category, and as an alarm for very bad days
+    final.py              the one-time test on the 2026 days, with a rehearsal on validation
     check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
@@ -438,6 +488,8 @@ aqi-forecast/
     test_tune.py          checks each block is forecast only from earlier days, and that every run adds one log line
     test_cities.py        checks each city gets its own model's forecast, and that a shared model can use the city's name
     test_mlp.py           checks the log is undone, that a seed repeats, and that the average is the mean of the 5 networks
+    test_errors.py        checks the error tables and alarm counts on hand-worked examples
+    test_final.py         checks that no forecast uses the real values, and the range of the gain
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather_era5/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
@@ -452,7 +504,7 @@ aqi-forecast/
     boosting_val.csv      the three LightGBM versions, the forest, linear and persistence per city, on the same days
     cities_val.csv        one model with and without the city's name, one per city, and persistence per city, on the same days
     mlp_val.csv           each of the 5 networks, their average, LightGBM and persistence per city, on the same days
-    runs.csv              every setting tune.py, cities.py and mlp.py tried: its MAE
+    runs.csv              every setting tune.py, cities.py and mlp.py tried: its MAE on each block and their mean, one line per run
     tuned_val.csv         the tuned forest and LightGBM next to their old settings and persistence per city, on the same days
   requirements.txt
 ```
@@ -484,6 +536,8 @@ python3 -m src.boosting
 python3 -m src.tune
 python3 -m src.cities
 python3 -m src.mlp
+python3 -m src.errors
+python3 -m src.final
 python3 -m pytest
 ```
 
@@ -519,9 +573,13 @@ cities needs no network and takes about 4 minutes on a Mac. It prints the cross-
 
 mlp needs no network connection and takes about 30 seconds. It prints the cross-validated MAE of the neural network with and without each of its parts (mean and spread over 5 seeds), the averaged network next to LightGBM, their one score on validation, and the MAE per city. It adds 33 lines to `results/runs.csv` and saves the validation scores per city to `results/mlp_val.csv`.
 
+errors needs no network connection and takes a few seconds. It prints two reports, one on the three cross-validation blocks and one on validation: persistence and LightGBM by city, by season and by AQI category, how well each works as an alarm, and LightGBM's 8 worst days.
+
+final needs no network connection and takes under a minute. Without an argument it is a rehearsal on validation and saves nothing. `python3 -m src.final test` is the one-time run on 2026. It saves the scores per city to `results/test.csv` and refuses to run again while that file exists.
+
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 40 tests in about 2 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 44 tests in about 4 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
