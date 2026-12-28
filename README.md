@@ -2,11 +2,13 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 3 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds, errors studied by city, season and AQI category).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 3 of 6 done: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds, errors studied by city, season and AQI category, one final run on the 2026 test days).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
 PM2.5 is the pollutant behind most "Poor" to "Severe" AQI days in Indian cities. A one-day-ahead forecast helps people decide whether to exercise outdoors, send children to school or travel. The project asks a simple, measurable question: **can a model built from public station data beat "tomorrow will be like today" and the existing global forecast?**
+
+**Answer so far: yes, on both counts.** On 2,663 city-days of 2026 that no model was trained or tuned on, LightGBM misses by 7.9 µg/m³ on average, against 8.7 for "tomorrow will be like today" (9% less) and 18.5 for the CAMS global forecast (57% less). It is still weak on Severe days. Details are in [Final test](#final-test).
 
 ## Data
 
@@ -440,14 +442,50 @@ The same forecasts used as an alarm, warning whenever the forecast is above the 
 
 ## Final test
 
-No model has been trained, tuned or chosen on the 2026 days (1 January to 8 December). They are not completely unseen: the cleaning rules and the first plots were made on all the data, before the split existed. But no forecast has been scored on them. [`src/final.py`](src/final.py) does that once. These rules were written down and pushed before the run:
+No model has been trained, tuned or chosen on the 2026 days (1 January to 8 December). They are not completely unseen: the cleaning rules and the first plots were made on all the data, before the split existed. But no forecast had been scored on them before the one run below, made by [`src/final.py`](src/final.py) on 28 December 2026. These rules were written down and pushed before it, in commit [3ad43ad](https://github.com/Manmeetparmar/aqi-forecast/commit/3ad43ad):
 
 1. **The model is LightGBM** with the settings chosen in [Tuning](#tuning), whatever the test says. The other models are scored next to it for comparison only.
 2. It is trained on all 13,094 days before 2026, which now includes validation. The settings don't change.
 3. The result is its MAE against persistence on the same days. It counts as better only if the 95% range of the gain is above 0. The range comes from drawing the weeks 2,000 times at random with repeats, because days in the same week are not independent.
 4. One run. The model is not changed because of the result.
 
-Without an argument, `src/final.py` runs a rehearsal: the same code on the validation days, which gives the same scores as the sections above. **The real run has not happened yet.**
+Without an argument, `src/final.py` runs a rehearsal: the same code on the validation days, which gives the same scores as the sections above.
+
+**The result.** Scored on the 2,663 of 3,366 test days where all six forecasts are possible:
+
+| Forecast | MAE | RMSE | Category accuracy | Average error |
+| --- | ---: | ---: | ---: | ---: |
+| Persistence (today's value) | 8.69 | 16.32 | 73.9% | 0.0 |
+| CAMS | 18.53 | 29.79 | 56.1% | +4.8 |
+| Linear, without weather (9 features) | 8.39 | 15.23 | 75.1% | +0.8 |
+| Random forest | 8.18 | 14.49 | 74.8% | +1.7 |
+| Neural network, forecasts of 5 seeds averaged | **7.91** | 14.34 | **77.0%** | +0.1 |
+| **LightGBM (the chosen model)** | 7.92 | **14.28** | 76.9% | +0.5 |
+
+Where the chosen model is better and where it isn't:
+
+| Days | Count | Persistence MAE | LightGBM MAE |
+| --- | ---: | ---: | ---: |
+| Winter (January, February) | 268 | 16.1 | **15.0** |
+| Pre-monsoon (March to May) | 850 | 7.6 | **7.0** |
+| Monsoon (June to September) | 1,118 | 5.1 | **4.6** |
+| Post-monsoon (October to 8 December) | 427 | 15.7 | **14.0** |
+| Good | 1,264 | 5.0 | **4.7** |
+| Satisfactory | 979 | 8.8 | **7.8** |
+| Moderate | 295 | 14.2 | **12.1** |
+| Poor | 71 | 21.9 | **19.7** |
+| Very Poor | 47 | **37.6** | 38.2 |
+| Severe | 7 | 109.9 | **92.5** |
+
+Scores for each city are in [`results/test.csv`](results/test.csv).
+
+1. **LightGBM beats persistence.** Its MAE is 0.77 lower (9%), and the 95% range of the gain is 0.50 to 1.08, all above 0. RMSE is 12.5% lower (14.28 against 16.32). It is ahead in all four seasons and in 9 of the 11 cities. Bathinda (9.4 against 9.3) and Hyderabad (4.6 against 4.4) are slightly behind.
+2. **The neural network ties with it.** The difference is 0.007, and its 95% range is -0.13 to +0.13. By rule 1 LightGBM stays. All six forecasts finish in the same order as on validation, so choosing on validation and earlier years did not mislead.
+3. **Very bad days are still the weak spot.** It forecast 1 of the 7 Severe days as Severe, and persistence 2. Above 120 it is no better as an alarm than persistence: both catch 36 of 54 days, with 15 false alarms against 16. On the earlier years it had a third fewer false alarms, and that did not hold in 2026. As it is, this model should not be used for health warnings.
+4. **The largest misses often come from a single station.** On 5 of the 8 worst days only one station reported. Mumbai read 271 on 18 October, between 72 the day before and 50 the day after, which looks like a faulty sensor. The sixth cleaning rule can't catch this, because there is no other station to compare with. Days with one station are 9% of the test days and hold 37% of the squared error. Nothing was removed after seeing this.
+5. **Days with gaps don't change the picture.** On all 3,210 days where yesterday's value is known, LightGBM scores 8.04 and persistence 8.67.
+
+**What this score doesn't cover.** The model was given the weather that really happened. Live, it will get a weather forecast, so live errors may be a little higher. The test MAE is also lower than on validation (7.9 against 8.8) because the days are different, not because the model improved: persistence drops too (8.7 against 9.3).
 
 **Tests.** [`tests/test_final.py`](tests/test_final.py) checks that no model's forecast changes when the real values of the forecast days change, and that the 95% range is right for a model that is always better and for one that is no better.
 
@@ -505,6 +543,7 @@ aqi-forecast/
     cities_val.csv        one model with and without the city's name, one per city, and persistence per city, on the same days
     mlp_val.csv           each of the 5 networks, their average, LightGBM and persistence per city, on the same days
     runs.csv              every setting tune.py, cities.py and mlp.py tried: its MAE on each block and their mean, one line per run
+    test.csv              the one final run on 2026: all six forecasts per city
     tuned_val.csv         the tuned forest and LightGBM next to their old settings and persistence per city, on the same days
   requirements.txt
 ```
@@ -587,7 +626,7 @@ The key is read from `.env`, which git ignores, so it never reaches GitHub. `fin
 
 - [x] Week 1: choose stations in 11 cities, download daily PM2.5 and weather, clean, explore
 - [x] Week 2: chronological split, metrics, baselines, features, linear regression and the CAMS forecast as a baseline
-- [ ] Week 3: random forest, LightGBM, MLP, error analysis, one run on the test set
+- [x] Week 3: random forest, LightGBM, MLP, error analysis, one run on the test set
 - [ ] Week 4: SQLite storage and the daily update and predict pipeline
 - [ ] Week 5: API, dashboard, Docker, scheduled job, deployment
 - [ ] Week 6: retraining, monitoring, results write-up, demo video

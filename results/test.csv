@@ -1,0 +1,73 @@
+city,model,days,mae,rmse,category_acc
+Ahmedabad,persistence,228,8.875,13.22,0.697
+Ahmedabad,cams,228,15.631,20.777,0.461
+Ahmedabad,linear_no_weather,228,8.091,11.724,0.702
+Ahmedabad,forest,228,8.344,12.003,0.671
+Ahmedabad,mlp_average,228,7.701,11.216,0.732
+Ahmedabad,boosting,228,7.9,11.419,0.724
+Bathinda,persistence,161,9.264,13.533,0.696
+Bathinda,cams,161,42.377,59.778,0.242
+Bathinda,linear_no_weather,161,9.125,12.844,0.671
+Bathinda,forest,161,9.943,13.035,0.671
+Bathinda,mlp_average,161,9.163,12.18,0.689
+Bathinda,boosting,161,9.422,12.663,0.689
+Bengaluru,persistence,225,5.889,8.425,0.849
+Bengaluru,cams,225,11.861,15.114,0.733
+Bengaluru,linear_no_weather,225,6.151,8.294,0.871
+Bengaluru,forest,225,6.023,8.475,0.84
+Bengaluru,mlp_average,225,5.861,8.236,0.849
+Bengaluru,boosting,225,5.761,8.005,0.871
+Chennai,persistence,270,5.91,10.456,0.837
+Chennai,cams,270,8.298,12.763,0.833
+Chennai,linear_no_weather,270,6.132,9.949,0.848
+Chennai,forest,270,5.504,8.879,0.856
+Chennai,mlp_average,270,5.706,9.38,0.87
+Chennai,boosting,270,5.508,9.057,0.874
+Delhi,persistence,337,17.896,29.942,0.608
+Delhi,cams,337,35.928,48.736,0.362
+Delhi,linear_no_weather,337,17.28,28.563,0.596
+Delhi,forest,337,16.15,26.79,0.647
+Delhi,mlp_average,337,15.834,26.601,0.659
+Delhi,boosting,337,15.825,26.587,0.662
+Hyderabad,persistence,240,4.427,6.203,0.8
+Hyderabad,cams,240,8.389,11.592,0.775
+Hyderabad,linear_no_weather,240,4.354,6.264,0.812
+Hyderabad,forest,240,4.697,6.435,0.829
+Hyderabad,mlp_average,240,4.568,6.226,0.812
+Hyderabad,boosting,240,4.572,6.21,0.821
+Jodhpur,persistence,235,6.093,9.389,0.779
+Jodhpur,cams,235,17.199,22.997,0.46
+Jodhpur,linear_no_weather,235,5.573,8.266,0.826
+Jodhpur,forest,235,5.962,9.072,0.762
+Jodhpur,mlp_average,235,5.475,8.496,0.821
+Jodhpur,boosting,235,5.692,8.832,0.8
+Kolkata,persistence,233,7.229,10.425,0.73
+Kolkata,cams,233,14.563,23.461,0.644
+Kolkata,linear_no_weather,233,7.226,10.314,0.725
+Kolkata,forest,233,6.332,8.992,0.742
+Kolkata,mlp_average,233,6.254,9.225,0.773
+Kolkata,boosting,233,6.081,9.091,0.751
+Lucknow,persistence,238,8.864,12.643,0.672
+Lucknow,cams,238,18.157,27.248,0.483
+Lucknow,linear_no_weather,238,8.501,11.664,0.689
+Lucknow,forest,238,8.455,11.712,0.702
+Lucknow,mlp_average,238,8.057,11.254,0.731
+Lucknow,boosting,238,7.89,10.723,0.748
+Mumbai,persistence,263,10.44,25.818,0.696
+Mumbai,cams,263,10.867,21.074,0.719
+Mumbai,linear_no_weather,263,9.917,23.288,0.738
+Mumbai,forest,263,9.188,21.203,0.73
+Mumbai,mlp_average,263,8.702,21.583,0.753
+Mumbai,boosting,263,8.909,21.298,0.753
+Patna,persistence,233,7.057,10.02,0.807
+Patna,cams,233,22.851,30.403,0.382
+Patna,linear_no_weather,233,6.396,8.722,0.82
+Patna,forest,233,6.702,9.447,0.785
+Patna,mlp_average,233,6.854,9.062,0.79
+Patna,boosting,233,6.779,9.023,0.773
+All cities,persistence,2663,8.691,16.317,0.739
+All cities,cams,2663,18.534,29.79,0.561
+All cities,linear_no_weather,2663,8.388,15.234,0.751
+All cities,forest,2663,8.179,14.492,0.748
+All cities,mlp_average,2663,7.912,14.344,0.77
+All cities,boosting,2663,7.919,14.277,0.769
