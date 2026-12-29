@@ -229,3 +229,4 @@ __marimo__/
 .DS_Store
 data/raw/
 data/processed/
+data/aqi.db

@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 3 of 6 done: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds, errors studied by city, season and AQI category, one final run on the 2026 test days).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 4 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds, errors studied by city, season and AQI category, one final run on the 2026 test days, all data loaded into a SQLite database).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -477,7 +477,7 @@ Where the chosen model is better and where it isn't:
 | Very Poor | 47 | **37.6** | 38.2 |
 | Severe | 7 | 109.9 | **92.5** |
 
-Scores for each city are in [`results/test.csv`](results/test.csv).
+Scores for each city are in [`results/test.csv`](results/test.csv), and every single forecast next to the real value is in [`results/test_forecasts.csv`](results/test_forecasts.csv).
 
 1. **LightGBM beats persistence.** Its MAE is 0.77 lower (9%), and the 95% range of the gain is 0.50 to 1.08, all above 0. RMSE is 12.5% lower (14.28 against 16.32). It is ahead in all four seasons and in 9 of the 11 cities. Bathinda (9.4 against 9.3) and Hyderabad (4.6 against 4.4) are slightly behind.
 2. **The neural network ties with it.** The difference is 0.007, and its 95% range is -0.13 to +0.13. By rule 1 LightGBM stays. All six forecasts finish in the same order as on validation, so choosing on validation and earlier years did not mislead.
@@ -488,6 +488,29 @@ Scores for each city are in [`results/test.csv`](results/test.csv).
 **What this score doesn't cover.** The model was given the weather that really happened. Live, it will get a weather forecast, so live errors may be a little higher. The test MAE is also lower than on validation (7.9 against 8.8) because the days are different, not because the model improved: persistence drops too (8.7 against 9.3).
 
 **Tests.** [`tests/test_final.py`](tests/test_final.py) checks that no model's forecast changes when the real values of the forecast days change, and that the 95% range is right for a model that is always better and for one that is no better.
+
+## Database
+
+The daily pipeline needs one place it can add to every morning, without storing a day twice and without leaving half-written files behind. [`src/database.py`](src/database.py) defines a SQLite database: one file, `data/aqi.db` (about 10 MB, not in git), with five tables.
+
+| Table | One row is | Key (can't repeat) | Rows loaded from the CSVs |
+| --- | --- | --- | ---: |
+| `stations` | a PM2.5 sensor, its station and its city | sensor | 88 |
+| `readings` | one sensor's day as downloaded, before cleaning | sensor, date | 65,485 |
+| `weather` | one city's real weather on one day (ERA5) | city, date | 37,326 |
+| `forecasts` | one city's weather forecast for a coming day | city, date, day it was made | none yet, the daily update will fill it |
+| `predictions` | one model's PM2.5 forecast for one city and day | city, date, model, test or live | 15,978 |
+
+The choices behind it:
+
+1. **Readings are stored before cleaning.** The cleaning rules run when the data is read. If a rule changes, or a late reading arrives, nothing old has to be repaired.
+2. **Saving a day twice leaves one row.** For readings and weather the newer value replaces the older one, because a day can be downloaded before it is complete. A saved prediction never changes, so a live forecast can't be improved after the real value is known.
+3. **Wrong rows are refused.** The tables are `STRICT`, so text can't land in a number column. A reading must belong to a known sensor, and a prediction can't be blank.
+4. **A load is saved completely or not at all.** It runs in one transaction, so a crash halfway leaves the database as it was.
+
+[`src/load_history.py`](src/load_history.py) loads the CSVs and then checks the result. The row counts match the CSVs, apart from 55 weather rows that are left out because ERA5 arrives about 5 days late and they were still blank. All 16,460 city-days, worked out again from the database, are the same as in `city_days.csv`. The stored forecasts give the same MAE for all six models as the table in [Final test](#final-test).
+
+**Tests.** [`tests/test_database.py`](tests/test_database.py) checks on a database in memory that a day saved twice is one row with the newer value, that a saved prediction never changes, that four kinds of wrong rows are refused, that a crash halfway saves nothing, and that blank readings stay blank.
 
 ## Project layout
 
@@ -513,6 +536,8 @@ aqi-forecast/
     mlp.py                a small neural network over 5 seeds, without each of its parts, and against LightGBM
     errors.py             where the model fails: by city, season and AQI category, and as an alarm for very bad days
     final.py              the one-time test on the 2026 days, with a rehearsal on validation
+    database.py           the SQLite tables, and how rows are saved and read
+    load_history.py       loads the CSVs into the database and checks that nothing changed
     check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
@@ -528,10 +553,12 @@ aqi-forecast/
     test_mlp.py           checks the log is undone, that a seed repeats, and that the average is the mean of the 5 networks
     test_errors.py        checks the error tables and alarm counts on hand-worked examples
     test_final.py         checks that no forecast uses the real values, and the range of the gain
+    test_database.py      checks that nothing is stored twice, wrong rows are refused and a crash saves nothing
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather_era5/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
     processed/            city_days.csv, the table the model uses (not in git)
+    aqi.db                the SQLite database (not in git)
   explore.ipynb           the notebook behind the findings and plots
   figures/                the plots shown in this README
   results/
@@ -544,6 +571,7 @@ aqi-forecast/
     mlp_val.csv           each of the 5 networks, their average, LightGBM and persistence per city, on the same days
     runs.csv              every setting tune.py, cities.py and mlp.py tried: its MAE on each block and their mean, one line per run
     test.csv              the one final run on 2026: all six forecasts per city
+    test_forecasts.csv    all six forecasts and the real value for each of the 2,663 test days
     tuned_val.csv         the tuned forest and LightGBM next to their old settings and persistence per city, on the same days
   requirements.txt
 ```
@@ -577,6 +605,7 @@ python3 -m src.cities
 python3 -m src.mlp
 python3 -m src.errors
 python3 -m src.final
+python3 -m src.load_history
 python3 -m pytest
 ```
 
@@ -614,11 +643,13 @@ mlp needs no network connection and takes about 30 seconds. It prints the cross-
 
 errors needs no network connection and takes a few seconds. It prints two reports, one on the three cross-validation blocks and one on validation: persistence and LightGBM by city, by season and by AQI category, how well each works as an alarm, and LightGBM's 8 worst days.
 
-final needs no network connection and takes under a minute. Without an argument it is a rehearsal on validation and saves nothing. `python3 -m src.final test` is the one-time run on 2026. It saves the scores per city to `results/test.csv` and refuses to run again while that file exists.
+final needs no network connection and takes under a minute. Without an argument it is a rehearsal on validation and saves nothing. `python3 -m src.final test` is the one-time run on 2026. It saves the scores per city to `results/test.csv` and every forecast to `results/test_forecasts.csv`, and refuses to run again while `results/test.csv` exists.
+
+load_history needs no network connection and takes a few seconds. It loads the CSVs into `data/aqi.db`, prints the row counts, then works out the city-days and the test MAE again from the database. Running it again adds nothing twice.
 
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 44 tests in about 4 seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 52 tests in a few seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 

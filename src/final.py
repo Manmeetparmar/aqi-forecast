@@ -75,5 +75,5 @@ if __name__ == "__main__":
     if real_run:
         scores.round(3).to_csv(RESULT, index=False)
         columns = ["city", "date", "n_stations", "lag_1", "pm25"] + NAMES
-        rows[columns].to_csv("data/processed/test_forecasts.csv", index=False, float_format="%.2f")
+        rows[columns].to_csv("results/test_forecasts.csv", index=False, float_format="%.2f")
     report(rows)
