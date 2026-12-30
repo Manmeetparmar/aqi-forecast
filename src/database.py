@@ -61,8 +61,8 @@ CREATE TABLE IF NOT EXISTS predictions (
 ) STRICT;
 """
 
-# A saved prediction never changes. In the other tables, a newer value replaces the old one.
-NEVER_CHANGE = ["predictions"]
+# A saved forecast or prediction never changes. In the other tables, a newer value replaces the old one.
+NEVER_CHANGE = ["forecasts", "predictions"]
 
 def connect(path=PATH):
     db = sqlite3.connect(path)

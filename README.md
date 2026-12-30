@@ -498,19 +498,32 @@ The daily pipeline needs one place it can add to every morning, without storing 
 | `stations` | a PM2.5 sensor, its station and its city | sensor | 88 |
 | `readings` | one sensor's day as downloaded, before cleaning | sensor, date | 65,485 |
 | `weather` | one city's real weather on one day (ERA5) | city, date | 37,326 |
-| `forecasts` | one city's weather forecast for a coming day | city, date, day it was made | none yet, the daily update will fill it |
+| `forecasts` | one city's weather forecast for a coming day | city, date, day it was made | none, the [daily update](#daily-update) fills it |
 | `predictions` | one model's PM2.5 forecast for one city and day | city, date, model, test or live | 15,978 |
 
 The choices behind it:
 
 1. **Readings are stored before cleaning.** The cleaning rules run when the data is read. If a rule changes, or a late reading arrives, nothing old has to be repaired.
-2. **Saving a day twice leaves one row.** For readings and weather the newer value replaces the older one, because a day can be downloaded before it is complete. A saved prediction never changes, so a live forecast can't be improved after the real value is known.
+2. **Saving a day twice leaves one row.** For readings and weather the newer value replaces the older one, because a day can be downloaded before it is complete. A saved weather forecast or prediction never changes, so the database always shows what was known that morning, and a live forecast can't be improved after the real value is known.
 3. **Wrong rows are refused.** The tables are `STRICT`, so text can't land in a number column. A reading must belong to a known sensor, and a prediction can't be blank.
 4. **A load is saved completely or not at all.** It runs in one transaction, so a crash halfway leaves the database as it was.
 
 [`src/load_history.py`](src/load_history.py) loads the CSVs and then checks the result. The row counts match the CSVs, apart from 55 weather rows that are left out because ERA5 arrives about 5 days late and they were still blank. All 16,460 city-days, worked out again from the database, are the same as in `city_days.csv`. The stored forecasts give the same MAE for all six models as the table in [Final test](#final-test).
 
 **Tests.** [`tests/test_database.py`](tests/test_database.py) checks on a database in memory that a day saved twice is one row with the newer value, that a saved prediction never changes, that four kinds of wrong rows are refused, that a crash halfway saves nothing, and that blank readings stay blank.
+
+## Daily update
+
+[`src/daily_update.py`](src/daily_update.py) brings the database up to date with one command: new readings from OpenAQ, the real weather from ERA5, and Open-Meteo's weather forecast for today and tomorrow. It makes 71 downloads and takes a few minutes.
+
+1. **It fills every missing day, not only yesterday.** For each sensor and city it looks up the last day in the database and fetches everything after it. If the computer is off for a week, the next run repairs the week. The 39 sensors that stopped in 2022 are skipped: a sensor counts as switched off once it is 30 days behind the newest reading.
+2. **The last two days before that are fetched again.** They may have been saved before they were complete, and the fuller day replaces the old one.
+3. **Running it twice gives the same database as running it once.** The primary keys decide what happens to a row that is already there, so a repeated run can't add anything twice.
+4. **One failed download doesn't lose the others.** Each download is saved in its own transaction. The failed ones are tried once more after a minute, and if any still fail, the script ends with an error so that a scheduled run shows up as failed. The next run fills the gap.
+5. **ERA5's newest days are left out until they exist.** ERA5 arrives about 5 days late. Those days come back blank and are fetched again by a later run.
+6. **The weather model is named, not left to Open-Meteo.** By default Open-Meteo picks a model itself, and its pick can change. This project asks for ECMWF's IFS on a 0.25° grid, because ERA5, the weather the model learned from, comes from the same centre on the same grid size. The two still differ. The database keeps both, so the difference can be measured.
+
+**Tests.** [`tests/test_daily_update.py`](tests/test_daily_update.py) replaces the downloads with made-up answers, so it needs no network. It checks that a gap is filled up to yesterday and sensors that stopped are left alone, that a second run changes nothing in the whole database, that a failed download doesn't stop the others and is repaired by running it again, that blank ERA5 days are left out, and that a later run corrects the weather but keeps the morning's forecast.
 
 ## Project layout
 
@@ -538,6 +551,7 @@ aqi-forecast/
     final.py              the one-time test on the 2026 days, with a rehearsal on validation
     database.py           the SQLite tables, and how rows are saved and read
     load_history.py       loads the CSVs into the database and checks that nothing changed
+    daily_update.py       adds new readings, weather and the weather forecast to the database, once a day
     check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
@@ -554,6 +568,7 @@ aqi-forecast/
     test_errors.py        checks the error tables and alarm counts on hand-worked examples
     test_final.py         checks that no forecast uses the real values, and the range of the gain
     test_database.py      checks that nothing is stored twice, wrong rows are refused and a crash saves nothing
+    test_daily_update.py  checks that gaps are filled, a second run changes nothing and one failure doesn't stop the rest
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather_era5/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
@@ -606,6 +621,7 @@ python3 -m src.mlp
 python3 -m src.errors
 python3 -m src.final
 python3 -m src.load_history
+python3 -m src.daily_update
 python3 -m pytest
 ```
 
@@ -645,11 +661,13 @@ errors needs no network connection and takes a few seconds. It prints two report
 
 final needs no network connection and takes under a minute. Without an argument it is a rehearsal on validation and saves nothing. `python3 -m src.final test` is the one-time run on 2026. It saves the scores per city to `results/test.csv` and every forecast to `results/test_forecasts.csv`, and refuses to run again while `results/test.csv` exists.
 
-load_history needs no network connection and takes a few seconds. It loads the CSVs into `data/aqi.db`, prints the row counts, then works out the city-days and the test MAE again from the database. Running it again adds nothing twice.
+load_history needs no network connection and takes a few seconds. It loads the CSVs into `data/aqi.db`, prints the row counts, then works out the city-days and the test MAE again from the database. Running it again adds nothing twice. Run it only once, before the first daily update, because it would put the CSVs' older values back.
+
+daily_update needs the network and takes a few minutes. It prints one line per download, then each table's rows before and after and its newest day. Run it once a day. A second run on the same day changes nothing unless a source has corrected a value.
 
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 52 tests in a few seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 57 tests in a few seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 
