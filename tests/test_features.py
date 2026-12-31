@@ -30,6 +30,15 @@ def test_lags_and_means_by_hand():
     assert out["mean_3d"] == 60  # (50 + 60 + 70) / 3
     assert out["mean_7d"] == 40  # (10 + 20 + ... + 70) / 7
 
+def test_two_days_ahead_leaves_out_the_day_before_too():
+    days = make_days([10, 20, 30, 40, 50, 60, 70, 80, 90])
+    out = add_features(days, ahead=2).iloc[-1]  # the 90 day, forecast when 70 was the newest value
+    assert out["lag_1"] == 70
+    assert out["lag_7"] == 10
+    assert out["mean_3d"] == 60  # (50 + 60 + 70) / 3
+    days.loc[7:, "pm25"] = 999  # the day before and the day itself
+    assert add_features(days, ahead=2).iloc[-1][FEATURES].equals(out[FEATURES])
+
 def test_wind_direction_goes_round_in_a_circle():
     out = add_features(make_days([10, 20, 30, 40], wind=[0, 90, 350, 10]))
     assert out["wind_sin"].tolist() == pytest.approx([0, 1, -0.174, 0.174], abs=0.001)

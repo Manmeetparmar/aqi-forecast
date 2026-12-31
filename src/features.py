@@ -3,9 +3,10 @@ import pandas as pd
 
 from src.split import VAL_START, load_days, split
 
-# Each row is the day being forecast. The forecast is made the evening before,
-# so PM2.5 features may only use days before the row's date.
-# Weather is for the row's own date: live, it will come from tomorrow's weather forecast.
+# Each row is the day being forecast. PM2.5 features may only use days that were complete by then.
+# ahead=1: made on the morning of that day, so the newest complete day is the day before.
+# ahead=2: made one morning earlier, so every PM2.5 feature moves back by one more day.
+# Weather is for the row's own date: live, it comes from the weather forecast.
 LAGS = [1, 2, 3, 7]
 WEATHER = [
     "temperature_2m_mean",
@@ -26,15 +27,15 @@ FEATURES = (
     + ["wind_sin", "wind_cos", "month", "weekday", "diwali"]
 )
 
-def add_features(days):
+def add_features(days, ahead=1):
     parts = []
     for city, one in days.groupby("city"):
         one = one.set_index("date").asfreq("D")
         pm25 = one["pm25"]
         for k in LAGS:
-            one[f"lag_{k}"] = pm25.shift(k)
-        one["mean_3d"] = pm25.shift(1).rolling(3, min_periods=2).mean()
-        one["mean_7d"] = pm25.shift(1).rolling(7, min_periods=5).mean()
+            one[f"lag_{k}"] = pm25.shift(k + ahead - 1)
+        one["mean_3d"] = pm25.shift(ahead).rolling(3, min_periods=2).mean()
+        one["mean_7d"] = pm25.shift(ahead).rolling(7, min_periods=5).mean()
         one["city"] = city
         parts.append(one.reset_index())
     out = pd.concat(parts, ignore_index=True)

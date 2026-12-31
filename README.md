@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 4 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds, errors studied by city, season and AQI category, one final run on the 2026 test days, all data loaded into a SQLite database).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 4 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds, errors studied by city, season and AQI category, one final run on the 2026 test days, all data loaded into a SQLite database, a daily update, live forecasts for today and tomorrow).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -115,7 +115,7 @@ The plots come from [`explore.ipynb`](explore.ipynb), which reads `data/processe
 | Validation | 1 Jul to 31 Dec 2025 | 1,982 | 12.0% | Comparing models and choosing their settings |
 | Test | 1 Jan to 8 Dec 2026 | 3,366 | 20.4% | One final score, measured once, at the end |
 
-**Why by date and not at random.** The model will be used on the evening of one day to predict the next, knowing only the past, so the test has to work the same way. In the training data, PM2.5 on two days in a row correlates at 0.87. In a random split, most test days would have the day before and the day after in training, so the model would nearly know the answer and its score would look far better than it really is. It could also learn from 2026 and be tested on 2025, which no real forecast can do.
+**Why by date and not at random.** The model will be used in the morning to forecast days that aren't over yet, knowing only the past, so the test has to work the same way. In the training data, PM2.5 on two days in a row correlates at 0.87. In a random split, most test days would have the day before and the day after in training, so the model would nearly know the answer and its score would look far better than it really is. It could also learn from 2026 and be tested on 2025, which no real forecast can do.
 
 **Why one date for all cities.** Nearby cities move together (Delhi and Lucknow correlate at 0.72 on the same day), so a day in Lucknow's training data would give away the same day in Delhi's test data.
 
@@ -177,7 +177,7 @@ All four are scored on the same 1,887 of the 1,982 validation days, the days whe
 
 ## Features
 
-[`src/features.py`](src/features.py) turns each city-day into the 17 numbers a model will get. Each row is the day being forecast, and the forecast is made the evening before.
+[`src/features.py`](src/features.py) turns each city-day into the 17 numbers a model will get. Each row is the day being forecast, and the forecast is made that morning, when the day before is the newest complete day.
 
 | Group | Features | Why |
 | --- | --- | --- |
@@ -187,7 +187,7 @@ All four are scored on the same 1,887 of the 1,982 validation days, the days whe
 | Wind direction | `wind_sin`, `wind_cos` | Wind from 350° and from 10° is almost the same wind, but as plain numbers they are 340 apart. Sine and cosine put the directions on a circle, so they come out close |
 | Calendar | `month` (1 to 12), `weekday` (0 = Monday), `diwali` (1 on Diwali and the day after) | The season is the biggest pattern in the data, and Diwali doubles PM2.5 for a day or two |
 
-**Weather is for the day being forecast.** The live forecast will use tomorrow's weather forecast, which exists the evening before. Training uses the weather that actually happened, which is like having a perfect weather forecast, so validation scores may be slightly better than live ones. `n_stations` is left out on purpose: how many stations report on the day being forecast isn't known the evening before.
+**Weather is for the day being forecast.** The live forecast uses a weather forecast for that day. Training uses the weather that actually happened, which is like having a perfect weather forecast, so validation scores may be slightly better than live ones. `n_stations` is left out on purpose: how many stations report on the day being forecast isn't known that morning.
 
 1. **Yesterday is the strongest clue.** On the training days, `lag_1` correlates with the day's PM2.5 at 0.87, `mean_3d` at 0.85 and `lag_7` at 0.69. Temperature (-0.44) and the highest wind speed (-0.31) are the strongest weather links: cold, still days are dirtier.
 2. **Correlation misses the season.** `month` correlates at only 0.06, even though the season is the biggest pattern in the data (finding 2 above). Correlation only measures straight-line links. PM2.5 falls from January to August and rises again by November, so a straight line through it is almost flat. A tree model can still split on it, for example "November to January".
@@ -237,7 +237,7 @@ Scores for each city are in [`results/cams_val.csv`](results/cams_val.csv).
 2. **An average error near zero hides large errors in each city.** CAMS reads too high in the north and east (Bathinda +30 µg/m³ on average, Patna +22, Lucknow +13, Kolkata +10) and too low in the west and south (Ahmedabad, Hyderabad, Chennai and Jodhpur, about -12 each). Over all cities these cancel out.
 3. **One factor per city doesn't fix it.** It helps where CAMS is steadily off: Kolkata drops from 13.7 to 9.3, Chennai from 12.6 to 8.2, and Bengaluru from 5.9 to 5.3, below persistence. But it makes Ahmedabad worse (14.8 to 22.0). Most of Ahmedabad's training days with CAMS are from February to June (121 of 149), and the factor learned there (1.97) doesn't hold from July to December. The error of CAMS changes with the season, not only with the city.
 4. **CAMS doesn't see local events.** On Diwali 2025 Chennai read 118 and CAMS forecast 6. The day after, Lucknow read 242 and CAMS forecast 89. Its day-to-day changes follow the real ones only weakly (correlation 0.34). A 45 km grid square can't see one city's firecrackers.
-5. **If anything, the comparison favours CAMS.** Open-Meteo's docs don't say which CAMS run fills each past hour. If it works like Open-Meteo's other archives, which join up the first hours of each new run, each day's value comes from a run made less than a day earlier, while our forecast is made the evening before. That would be a head start for CAMS, so a true day-ahead CAMS forecast could only do worse.
+5. **If anything, the comparison favours CAMS.** Open-Meteo's docs don't say which CAMS run fills each past hour. If it works like Open-Meteo's other archives, which join up the first hours of each new run, each day's value comes from a run made less than a day earlier, and for the later hours of the day after ours, which is made that morning. That would be a head start for CAMS, so a true day-ahead CAMS forecast could only do worse.
 
 **Tests.** [`tests/test_cams.py`](tests/test_cams.py) checks that a day counts only when all 24 of its hours have a value, and that the city factor is the ratio of the two means.
 
@@ -525,6 +525,31 @@ The choices behind it:
 
 **Tests.** [`tests/test_daily_update.py`](tests/test_daily_update.py) replaces the downloads with made-up answers, so it needs no network. It checks that a gap is filled up to yesterday and sensors that stopped are left alone, that a second run changes nothing in the whole database, that a failed download doesn't stop the others and is repaired by running it again, that blank ERA5 days are left out, and that a later run corrects the weather but keeps the morning's forecast.
 
+## Live forecasts
+
+[`src/train.py`](src/train.py) trains the live models and [`src/predict.py`](src/predict.py) uses them each morning, after the daily update. It forecasts PM2.5 for today and for tomorrow in every city and stores both in the `predictions` table.
+
+**Why two models.** At 6 AM the newest complete day is yesterday. Today is one day ahead of it, which is the forecast tested in [Final test](#final-test). Tomorrow is two days ahead, so each PM2.5 feature has to be one day older, and a model trained on one-day-old values would trust them too much. `add_features(days, ahead=2)` moves the features back, and a second model learns from them. On validation, on all days whose newest value is known:
+
+| Forecast for | Days | Persistence MAE | LightGBM MAE | |
+| --- | ---: | ---: | ---: | ---: |
+| today (1 day ahead) | 1,938 | 9.2 | **8.7** | 6% lower |
+| tomorrow (2 days ahead) | 1,937 | 12.1 | **10.7** | 12% lower |
+
+Tomorrow is harder for both, but persistence gets worse faster, so the model helps more there. For both, persistence means the newest complete day's value.
+
+1. **The live models are trained on everything.** The settings are the ones from [Tuning](#tuning), and the training days now include validation and 2026, because the test is over. Nothing was chosen again.
+2. **The tomorrow model has only been scored on validation.** The 2026 test days were already used once, for the today model, so its real test is the live forecasts.
+3. **No forecast after 3 silent days.** If a city has no reading from the last 3 complete days, it is left out and named in the output. From 23 to 27 December 2026 almost every government sensor lost most of its hours, so on such a morning most cities would have no forecast.
+4. **Only that morning's weather forecast is used.** If the daily update hasn't run, `predict.py` stops and says so.
+5. **The first forecast of the day stays.** Running it again changes nothing, so a forecast can't be improved later in the day.
+
+**Known weakness.** The models learned from ERA5, the weather that happened, but live they get ECMWF's forecast, which differs from it in a steady way (its air is drier, for example). That can push the forecasts off. Measuring this and fixing it is the next step.
+
+The models are saved as LightGBM's own text files in `models/` (about 0.9 MB each), not as pickles: a pickle can run code when it is opened, and a text file can't.
+
+**Tests.** [`tests/test_predict.py`](tests/test_predict.py) uses made-up readings and a stand-in model that repeats the newest value. It checks that every city with recent readings gets both days, that a reading from today is never used, that it stops without that morning's weather or without any recent reading, that a saved model forecasts the same after loading and refuses columns in the wrong order, and that the live features are exactly the ones the model was trained on. A new test in `tests/test_features.py` checks that `ahead=2` never sees the day before.
+
 ## Project layout
 
 ```text
@@ -552,6 +577,8 @@ aqi-forecast/
     database.py           the SQLite tables, and how rows are saved and read
     load_history.py       loads the CSVs into the database and checks that nothing changed
     daily_update.py       adds new readings, weather and the weather forecast to the database, once a day
+    train.py              checks the today and tomorrow models on validation, trains them on every day, saves them
+    predict.py            forecasts today and tomorrow for every city and stores them in the database
     check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
@@ -569,6 +596,7 @@ aqi-forecast/
     test_final.py         checks that no forecast uses the real values, and the range of the gain
     test_database.py      checks that nothing is stored twice, wrong rows are refused and a crash saves nothing
     test_daily_update.py  checks that gaps are filled, a second run changes nothing and one failure doesn't stop the rest
+    test_predict.py       checks that live features match training, and which cities get a forecast
   data/
     stations.csv          the chosen stations and sensors
     raw/                  one CSV per sensor, plus weather_era5/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
@@ -588,6 +616,7 @@ aqi-forecast/
     test.csv              the one final run on 2026: all six forecasts per city
     test_forecasts.csv    all six forecasts and the real value for each of the 2,663 test days
     tuned_val.csv         the tuned forest and LightGBM next to their old settings and persistence per city, on the same days
+  models/                 the two live models, today.txt and tomorrow.txt
   requirements.txt
 ```
 
@@ -622,6 +651,8 @@ python3 -m src.errors
 python3 -m src.final
 python3 -m src.load_history
 python3 -m src.daily_update
+python3 -m src.train
+python3 -m src.predict
 python3 -m pytest
 ```
 
@@ -665,9 +696,13 @@ load_history needs no network connection and takes a few seconds. It loads the C
 
 daily_update needs the network and takes a few minutes. It prints one line per download, then each table's rows before and after and its newest day. Run it once a day. A second run on the same day changes nothing unless a source has corrected a value.
 
+train needs no network connection and takes under a minute. It prints both models' validation MAE next to persistence, then trains them on every day in the database and saves them in `models/`.
+
+predict needs no network connection and takes a few seconds. Run it after daily_update, on the same day. It prints today's and tomorrow's forecast for each city, highest first, with its AQI category, and names the cities without one.
+
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 57 tests in a few seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 65 tests in a few seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 

@@ -5,7 +5,7 @@ import pandas as pd
 from src.metrics import score
 from src.split import VAL_START, load_days, split
 
-# Each row is the day being forecast. The forecast is made the evening before,
+# Each row is the day being forecast. The forecast is made that morning,
 # so a baseline may only use days before the row's date.
 BASELINES = ["persistence", "mean_7d", "last_week", "train_median"]
 
