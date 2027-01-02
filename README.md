@@ -2,7 +2,7 @@
 
 Forecasting tomorrow's PM2.5 for 11 Indian cities from government monitoring-station data and weather, with honest evaluation and a pipeline that updates itself every day.
 
-> **Status: work in progress (Week 4 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds, errors studied by city, season and AQI category, one final run on the 2026 test days, all data loaded into a SQLite database, a daily update, live forecasts for today and tomorrow).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
+> **Status: work in progress (Week 4 of 6: data collected, cleaned, explored and split by date, metrics written and tested, baselines measured, features built and tested, linear regression scored, CAMS forecast compared, weather rebuilt from ERA5, random forest scored, LightGBM scored, both tuned with time-series cross-validation, one model for all cities compared with one per city, a small neural network scored over 5 seeds, errors studied by city, season and AQI category, one final run on the 2026 test days, all data loaded into a SQLite database, a daily update, live forecasts for today and tomorrow, the weather forecast corrected to match the training weather).** This README describes what exists today and marks planned work as planned. Results will be added as they are measured.
 
 ## Why
 
@@ -187,7 +187,7 @@ All four are scored on the same 1,887 of the 1,982 validation days, the days whe
 | Wind direction | `wind_sin`, `wind_cos` | Wind from 350° and from 10° is almost the same wind, but as plain numbers they are 340 apart. Sine and cosine put the directions on a circle, so they come out close |
 | Calendar | `month` (1 to 12), `weekday` (0 = Monday), `diwali` (1 on Diwali and the day after) | The season is the biggest pattern in the data, and Diwali doubles PM2.5 for a day or two |
 
-**Weather is for the day being forecast.** The live forecast uses a weather forecast for that day. Training uses the weather that actually happened, which is like having a perfect weather forecast, so validation scores may be slightly better than live ones. `n_stations` is left out on purpose: how many stations report on the day being forecast isn't known that morning.
+**Weather is for the day being forecast.** The live forecast uses a weather forecast for that day. Training uses the weather that actually happened, which is like having a perfect weather forecast, so the scores here assume better weather than a live forecast gets. [Weather mismatch](#weather-mismatch) measures what that costs. `n_stations` is left out on purpose: how many stations report on the day being forecast isn't known that morning.
 
 1. **Yesterday is the strongest clue.** On the training days, `lag_1` correlates with the day's PM2.5 at 0.87, `mean_3d` at 0.85 and `lag_7` at 0.69. Temperature (-0.44) and the highest wind speed (-0.31) are the strongest weather links: cold, still days are dirtier.
 2. **Correlation misses the season.** `month` correlates at only 0.06, even though the season is the biggest pattern in the data (finding 2 above). Correlation only measures straight-line links. PM2.5 falls from January to August and rises again by November, so a straight line through it is almost flat. A tree model can still split on it, for example "November to January".
@@ -485,7 +485,7 @@ Scores for each city are in [`results/test.csv`](results/test.csv), and every si
 4. **The largest misses often come from a single station.** On 5 of the 8 worst days only one station reported. Mumbai read 271 on 18 October, between 72 the day before and 50 the day after, which looks like a faulty sensor. The sixth cleaning rule can't catch this, because there is no other station to compare with. Days with one station are 9% of the test days and hold 37% of the squared error. Nothing was removed after seeing this.
 5. **Days with gaps don't change the picture.** On all 3,210 days where yesterday's value is known, LightGBM scores 8.04 and persistence 8.67.
 
-**What this score doesn't cover.** The model was given the weather that really happened. Live, it will get a weather forecast, so live errors may be a little higher. The test MAE is also lower than on validation (7.9 against 8.8) because the days are different, not because the model improved: persistence drops too (8.7 against 9.3).
+**What this score doesn't cover.** The model was given the weather that really happened. Live, it gets a weather forecast, which costs accuracy unless it is corrected (see [Weather mismatch](#weather-mismatch)). The test MAE is also lower than on validation (7.9 against 8.8) because the days are different, not because the model improved: persistence drops too (8.7 against 9.3).
 
 **Tests.** [`tests/test_final.py`](tests/test_final.py) checks that no model's forecast changes when the real values of the forecast days change, and that the 95% range is right for a model that is always better and for one that is no better.
 
@@ -544,11 +544,45 @@ Tomorrow is harder for both, but persistence gets worse faster, so the model hel
 4. **Only that morning's weather forecast is used.** If the daily update hasn't run, `predict.py` stops and says so.
 5. **The first forecast of the day stays.** Running it again changes nothing, so a forecast can't be improved later in the day.
 
-**Known weakness.** The models learned from ERA5, the weather that happened, but live they get ECMWF's forecast, which differs from it in a steady way (its air is drier, for example). That can push the forecasts off. Measuring this and fixing it is the next step.
+**Known weakness.** The models learned from ERA5, the weather that happened, but live they get ECMWF's forecast, which differs from it in a steady way (its air is drier, for example). That pushed the forecasts too high. The next section measures it and corrects it.
 
 The models are saved as LightGBM's own text files in `models/` (about 0.9 MB each), not as pickles: a pickle can run code when it is opened, and a text file can't.
 
 **Tests.** [`tests/test_predict.py`](tests/test_predict.py) uses made-up readings and a stand-in model that repeats the newest value. It checks that every city with recent readings gets both days, that a reading from today is never used, that it stops without that morning's weather or without any recent reading, that a saved model forecasts the same after loading and refuses columns in the wrong order, and that the live features are exactly the ones the model was trained on. A new test in `tests/test_features.py` checks that `ahead=2` never sees the day before.
+
+## Weather mismatch
+
+The models learn from ERA5, the weather that happened. Every morning they get ECMWF's weather forecast instead. If the two differ in a steady way, the model is used on weather it never learned from. This is called train/serve skew. [`src/download_forecasts.py`](src/download_forecasts.py) downloads the old forecasts, and [`src/weather_offsets.py`](src/weather_offsets.py) measures the difference and corrects it.
+
+**The weather itself.** An offset is the average of (forecast - ERA5) in one city. Measured up to June 2025, then checked on July 2025 to December 2026:
+
+| | Average gap | Typical error | After the correction | Corrected live |
+| --- | ---: | ---: | ---: | --- |
+| Humidity (points) | -4.4 | 5.3 | **4.1** | yes |
+| Mean wind (km/h) | -1.5 | 1.7 | **1.1** | yes |
+| Highest wind (km/h) | -1.9 | 2.5 | **1.9** | yes |
+| Temperature (°C) | +0.1 | 0.7 | 0.6 | no |
+| Rain (mm) | +0.3 | 2.3 | 2.3 | no |
+| Sunshine (MJ/m²) | +0.3 | 2.0 | 1.9 | no |
+
+**What it does to PM2.5.** The same model on the same validation days, with three kinds of weather:
+
+| Weather given to the model | Today: MAE | Today: average error | Tomorrow: MAE | Tomorrow: average error |
+| --- | ---: | ---: | ---: | ---: |
+| ERA5 (never known live) | 8.66 | +1.0 | 10.72 | +1.5 |
+| Forecast as it is | 8.95 | +2.1 | 11.44 | +3.3 |
+| Forecast corrected | **8.53** | +0.2 | **10.59** | +0.4 |
+| Persistence, for comparison | 9.21 | | 12.13 | |
+
+1. **The mismatch ate half of the model's gain.** With the forecast as it is, the model beats persistence by 3% for today instead of 6%, and by 6% for tomorrow instead of 12%. The forecast has too little wind, the model has learned that calm days are dirtier, so its PM2.5 came out too high.
+2. **Subtracting the offset brings it back.** The corrected forecast scores about the same as ERA5. Where it looks slightly better, that is not a real advantage: it also happens to cancel some of the model's own tendency to forecast too high.
+3. **Only three columns are corrected,** the ones where the offset cut the weather's error by more than 20% on later days. That was decided on the weather alone, not on PM2.5 scores. Rain can't be fixed by subtracting: a day with too much rain and a day with too little need opposite corrections.
+4. **Forecasts before 13 November 2024 are left out.** ECMWF changed its model on [12 November 2024](https://www.ecmwf.int/node/29231), and the gap in mean wind went from about 0 to about -1.5 km/h in the same week. The next such change will need new offsets.
+5. **Both versions are saved every morning.** `boosting_today` uses the weather forecast as it is and `boosting_today_fixed` the corrected one, and the same for tomorrow, so real days will show whether the correction works.
+
+**What this doesn't cover.** The archive joins the first hours of every model run. A real forecast for tomorrow is a day older, so its errors are larger. The correction removes the steady gap, not those errors.
+
+**Tests.** [`tests/test_weather_offsets.py`](tests/test_weather_offsets.py) checks that each city gets its own average gap, that days without ERA5 are left out, that humidity stays at or below 100% and wind at or above 0, that a city without an offset is an error, and that swapping the weather keeps the PM2.5 values. `tests/test_predict.py` checks that only the `_fixed` forecasts get corrected weather.
 
 ## Project layout
 
@@ -579,6 +613,8 @@ aqi-forecast/
     daily_update.py       adds new readings, weather and the weather forecast to the database, once a day
     train.py              checks the today and tomorrow models on validation, trains them on every day, saves them
     predict.py            forecasts today and tomorrow for every city and stores them in the database
+    download_forecasts.py  downloads the old ECMWF weather forecasts for each city into data/raw/weather_forecasts/
+    weather_offsets.py    measures how those forecasts differ from ERA5, and corrects them
     check_wind.py         compares Delhi's yearly wind and temperature from the default and from ERA5
     day1_first_call.py    first API call (one Delhi station)
   tests/
@@ -597,9 +633,10 @@ aqi-forecast/
     test_database.py      checks that nothing is stored twice, wrong rows are refused and a crash saves nothing
     test_daily_update.py  checks that gaps are filled, a second run changes nothing and one failure doesn't stop the rest
     test_predict.py       checks that live features match training, and which cities get a forecast
+    test_weather_offsets.py  checks the offsets, and that corrected weather stays possible
   data/
     stations.csv          the chosen stations and sensors
-    raw/                  one CSV per sensor, plus weather_era5/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
+    raw/                  one CSV per sensor, plus weather_era5/, weather_forecasts/, weather/ (the old default, for check_wind) and cams/, one CSV per city (not in git)
     processed/            city_days.csv, the table the model uses (not in git)
     aqi.db                the SQLite database (not in git)
   explore.ipynb           the notebook behind the findings and plots
@@ -616,7 +653,7 @@ aqi-forecast/
     test.csv              the one final run on 2026: all six forecasts per city
     test_forecasts.csv    all six forecasts and the real value for each of the 2,663 test days
     tuned_val.csv         the tuned forest and LightGBM next to their old settings and persistence per city, on the same days
-  models/                 the two live models, today.txt and tomorrow.txt
+  models/                 the two live models, today.txt and tomorrow.txt, and weather_offsets.csv
   requirements.txt
 ```
 
@@ -652,6 +689,8 @@ python3 -m src.final
 python3 -m src.load_history
 python3 -m src.daily_update
 python3 -m src.train
+python3 -m src.download_forecasts
+python3 -m src.weather_offsets
 python3 -m src.predict
 python3 -m pytest
 ```
@@ -698,11 +737,15 @@ daily_update needs the network and takes a few minutes. It prints one line per d
 
 train needs no network connection and takes under a minute. It prints both models' validation MAE next to persistence, then trains them on every day in the database and saves them in `models/`.
 
+download_forecasts needs no key. It downloads about 780 days of old weather forecasts per city and waits 10 seconds between cities, so it takes about 2 minutes.
+
+weather_offsets needs no network connection and takes a few seconds. It prints how far the forecasts are from ERA5 before and after the correction, the validation MAE with each kind of weather, and each city's offsets, which it saves to `models/weather_offsets.csv`.
+
 predict needs no network connection and takes a few seconds. Run it after daily_update, on the same day. It prints today's and tomorrow's forecast for each city, highest first, with its AQI category, and names the cities without one.
 
 `python3 -m src.check_wind` downloads Delhi's weather again from ERA5 alone and prints its yearly mean wind speed and temperature next to the default's.
 
-`python3 -m pytest` runs the 65 tests in a few seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
+`python3 -m pytest` runs the 71 tests in a few seconds. Run it as `python3 -m pytest`, not plain `pytest`, so that the tests can import `src`.
 
 The key is read from `.env`, which git ignores, so it never reaches GitHub. `find_stations` pauses 1 second between sensor lookups to stay within OpenAQ's rate limits, so it takes about 2 minutes.
 

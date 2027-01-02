@@ -16,6 +16,7 @@ class LastValue:
         return rows["lag_1"].fillna(rows["lag_2"])
 
 MODELS = {name: LastValue() for name in AHEAD}
+OFFSETS = pd.DataFrame({"wind_speed_10m_mean": 0.5}, index=["Delhi", "Mumbai", "Patna"])
 
 def add_readings(db, sensor_id, values, last):
     dates = pd.date_range(end=last, periods=len(values)).strftime("%Y-%m-%d")
@@ -37,27 +38,42 @@ def db():
     db.close()
 
 def test_every_city_with_recent_readings_gets_both_days(db):
-    rows = predict(db, TODAY, MODELS)
+    rows = predict(db, TODAY, MODELS, OFFSETS)
     assert rows.values.tolist() == [
         ["Delhi", "2026-12-30", "boosting_today", 80.0],
         ["Mumbai", "2026-12-30", "boosting_today", 30.0],
+        ["Delhi", "2026-12-30", "boosting_today_fixed", 80.0],
+        ["Mumbai", "2026-12-30", "boosting_today_fixed", 30.0],
         ["Delhi", "2026-12-31", "boosting_tomorrow", 80.0],
         ["Mumbai", "2026-12-31", "boosting_tomorrow", 30.0],
+        ["Delhi", "2026-12-31", "boosting_tomorrow_fixed", 80.0],
+        ["Mumbai", "2026-12-31", "boosting_tomorrow_fixed", 30.0],
     ]
 
+class Wind:
+    def predict(self, rows, validate_features):
+        return rows["wind_speed_10m_mean"]
+
+def test_only_the_fixed_forecast_gets_corrected_weather(db):
+    rows = predict(db, TODAY, {name: Wind() for name in AHEAD}, OFFSETS)
+    assert rows.groupby("model")["pm25"].unique().explode().to_dict() == {
+        "boosting_today": 1.0, "boosting_today_fixed": 0.5,
+        "boosting_tomorrow": 1.0, "boosting_tomorrow_fixed": 0.5,
+    }
+
 def test_a_reading_from_today_is_never_used(db):
-    before = predict(db, TODAY, MODELS)
+    before = predict(db, TODAY, MODELS, OFFSETS)
     add_readings(db, 1, [199.0], last=TODAY)
-    pd.testing.assert_frame_equal(predict(db, TODAY, MODELS), before)
+    pd.testing.assert_frame_equal(predict(db, TODAY, MODELS, OFFSETS), before)
 
 def test_yesterdays_weather_forecast_is_not_enough(db):
     with pytest.raises(SystemExit, match="daily_update"):
-        predict(db, "2026-12-31", MODELS)
+        predict(db, "2026-12-31", MODELS, OFFSETS)
 
 def test_it_says_so_when_every_station_is_silent(db):
     db.execute("DELETE FROM readings WHERE date > '2026-12-26'")
     with pytest.raises(SystemExit, match="3 days"):
-        predict(db, TODAY, MODELS)
+        predict(db, TODAY, MODELS, OFFSETS)
 
 @pytest.mark.parametrize("ahead", [1, 2])
 def test_live_features_are_the_same_as_in_training(ahead):
